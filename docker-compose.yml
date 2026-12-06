@@ -1,0 +1,19 @@
+name: stackup
+services:
+  db:
+    image: postgres:17.6-alpine
+    environment:
+      POSTGRES_DB: stackup
+      POSTGRES_USER: stackup
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${DB_PORT:-55438}:5432"
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stackup -d stackup"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  data: {}
