@@ -2,21 +2,25 @@ import Link from "next/link";
 import { useState } from "react";
 import { useQuery, useInfiniteQuery } from "@tanstack/react-query";
 import { ArrowRight, ExternalLink, CheckCircle2 } from "lucide-react";
-import { api, Card, Detail, Result, User, daily, kinds, message } from "./api";
+import { api, pageOf, Detail, Result, User, kinds, message } from "./api";
+import { useDaily } from "./daily";
 import { Failure, Feedback } from "./ui";
 
 export function HistoryList({ recent = false }: { recent?: boolean }) {
   const q = useInfiniteQuery({
-    queryKey: ["history"],
+    queryKey: ["history", recent],
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
-      api<Result[]>("/history" + (pageParam ? "?before=" + pageParam : "")),
-    getNextPageParam: (page) =>
-      page.length === 20 ? page.at(-1)?.id : undefined,
+      pageOf<Result>(
+        "/history?limit=" +
+          (recent ? 3 : 20) +
+          (pageParam ? "&before=" + pageParam : ""),
+      ),
+    getNextPageParam: (page) => page.next,
   });
   if (q.error) return <Failure error={q.error} />;
   if (!q.data) return <p>기록을 불러오는 중…</p>;
-  const rows = q.data.pages.flat().slice(0, recent ? 3 : undefined);
+  const rows = q.data.pages.flatMap((page) => page.items);
   return rows.length ? (
     <div className="records">
       {rows.map((r) => (
@@ -30,6 +34,7 @@ export function HistoryList({ recent = false }: { recent?: boolean }) {
               {r.day} · v{r.version}
             </time>
           </summary>
+          <p className="question">{r.question}</p>
           <Feedback result={r} />
         </details>
       ))}
@@ -53,10 +58,7 @@ export function Lesson({ id, user }: { id: number; user: User }) {
     queryKey: ["lesson", id],
     queryFn: () => api<Detail>("/lessons/" + id),
   });
-  const catalog = useQuery({
-    queryKey: ["catalog"],
-    queryFn: () => api<Card[]>("/catalog"),
-  });
+  const catalog = useDaily(user);
   const [quiz, open] = useState(false),
     [answer, set] = useState(""),
     [result, save] = useState<Result | null>(null),
@@ -66,9 +68,7 @@ export function Lesson({ id, user }: { id: number; user: User }) {
   const d = q.data;
   if (!d) return <p>학습을 불러오는 중…</p>;
   const r = result || d.result,
-    next = daily(catalog.data || [], user.today, user.goal).find(
-      (c) => !c.done && c.id !== id,
-    );
+    next = (catalog.data || []).find((c) => !c.done && c.id !== id);
   return (
     <article className="study">
       <Link href="/library">← 학습 목록</Link>
@@ -154,7 +154,11 @@ export function Lesson({ id, user }: { id: number; user: User }) {
                 <button className="primary" disabled={busy || !answer.trim()}>
                   제출하고 채점하기
                 </button>
-                <button type="button" onClick={() => open(false)}>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => open(false)}
+                >
                   개념 다시 보기
                 </button>
               </>

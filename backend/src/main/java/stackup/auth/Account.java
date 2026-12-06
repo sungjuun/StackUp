@@ -10,12 +10,16 @@ public class Account {
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   public Long id;
 
+  @Column(updatable = false)
   public String email;
 
-  @Column(name = "password_hash")
+  @Column(name = "password_hash", updatable = false)
   String hash;
 
-  public String role = "USER", nickname, zone = "Asia/Seoul";
+  @Column(updatable = false)
+  public String role = "USER";
+
+  public String nickname, zone = "Asia/Seoul";
   public int goal = 2;
 
   @Column(name = "updated_at")

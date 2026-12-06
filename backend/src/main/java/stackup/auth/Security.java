@@ -23,12 +23,12 @@ public class Security {
           users
               .findByEmail(Accounts.normalize(name))
               .orElseThrow(() -> new UsernameNotFoundException("unknown"));
-      return User.withUsername(a.email).password(a.hash).roles(a.role).build();
+      return User.withUsername(a.id.toString()).password(a.hash).roles(a.role).build();
     };
   }
 
   @Bean
-  SecurityFilterChain chain(HttpSecurity http) throws Exception {
+  SecurityFilterChain chain(HttpSecurity http, Accounts users) throws Exception {
     return http.addFilterBefore(new Traffic(), CsrfFilter.class)
         .authorizeHttpRequests(
             a ->
@@ -37,6 +37,7 @@ public class Security {
                         "/api/csrf",
                         "/api/me",
                         "/api/catalog",
+                        "/api/catalog/categories",
                         "/actuator/health",
                         "/swagger-ui/**",
                         "/swagger-ui.html",
@@ -45,7 +46,19 @@ public class Security {
                     .requestMatchers(HttpMethod.POST, "/api/signup", "/api/login")
                     .permitAll()
                     .requestMatchers("/api/admin/**")
-                    .hasRole("ADMIN")
+                    .access(
+                        (authentication, context) -> {
+                          var auth = authentication.get();
+                          boolean granted =
+                              auth.getAuthorities().stream()
+                                      .anyMatch(grant -> grant.getAuthority().equals("ROLE_ADMIN"))
+                                  && users
+                                      .findById(Long.valueOf(auth.getName()))
+                                      .map(account -> account.role.equals("ADMIN"))
+                                      .orElse(false);
+                          return new org.springframework.security.authorization
+                              .AuthorizationDecision(granted);
+                        })
                     .requestMatchers("/api/**")
                     .authenticated()
                     .anyRequest()

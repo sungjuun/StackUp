@@ -1,5 +1,6 @@
 package stackup.learning;
 
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.security.Principal;
@@ -20,8 +21,26 @@ public class LearningApi {
   }
 
   @GetMapping("/catalog")
-  List<LessonStore.Card> catalog(Principal p) {
-    return store.catalog(p == null ? null : users.current(p));
+  List<LessonStore.Card> catalog(
+      Principal p,
+      @RequestParam(defaultValue = "0") long after,
+      @RequestParam(required = false) String category,
+      @RequestParam(required = false) List<Long> ids,
+      HttpServletResponse response) {
+    var rows = store.catalog(p == null ? null : users.current(p), after, category, ids);
+    if (rows.size() > 24)
+      response.setHeader("X-Next-Cursor", Long.toString(rows.get(23).lessonId()));
+    return rows.stream().limit(24).toList();
+  }
+
+  @GetMapping("/catalog/categories")
+  List<String> categories() {
+    return store.categories();
+  }
+
+  @GetMapping("/catalog/ids")
+  List<Long> publishedIds() {
+    return store.publishedIds();
   }
 
   @GetMapping("/lessons/{id}")
@@ -38,7 +57,15 @@ public class LearningApi {
   }
 
   @GetMapping("/history")
-  List<LessonStore.Result> history(Principal p, @RequestParam(required = false) Long before) {
-    return store.history(users.current(p), before == null ? Long.MAX_VALUE : before);
+  List<LessonStore.Result> history(
+      Principal p,
+      @RequestParam(required = false) Long before,
+      @RequestParam(defaultValue = "20") int limit,
+      HttpServletResponse response) {
+    if (limit < 1 || limit > 20) throw new IllegalArgumentException();
+    var rows = store.history(users.current(p), before == null ? Long.MAX_VALUE : before, limit + 1);
+    if (rows.size() > limit)
+      response.setHeader("X-Next-Cursor", Long.toString(rows.get(limit - 1).id()));
+    return rows.stream().limit(limit).toList();
   }
 }

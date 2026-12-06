@@ -8,6 +8,7 @@ test("관리자 수정본 검토와 발행", async ({ page }, info) => {
     process.env.STACKUP_TEST_ADMIN !== "1" || info.project.name !== "desktop",
     "Requires the isolated stackup_e2e database",
   );
+  test.setTimeout(60000);
   const email = randomUUID() + "@example.test",
     password = randomUUID();
   await page.goto("/signup");
@@ -49,6 +50,15 @@ test("관리자 수정본 검토와 발행", async ({ page }, info) => {
     .locator("details")
     .filter({ has: page.locator("summary", { hasText: /DNS.*공개/ }) })
     .first();
+  await expect(page.getByText("새 학습 작성")).toBeVisible();
+  while (
+    !(await source.count()) &&
+    (await page.getByText("이전 버전 더 보기").isVisible())
+  ) {
+    const count = await page.locator("summary").count();
+    await page.getByText("이전 버전 더 보기").click();
+    await expect(page.locator("summary").nth(count)).toBeVisible();
+  }
   await source.locator("summary").click();
   await source.getByText("수정본 작성").click();
   const title = "DNS 검토 " + randomUUID();
@@ -63,4 +73,141 @@ test("관리자 수정본 검토와 발행", async ({ page }, info) => {
   await expect(summary).toContainText("공개");
   await page.getByRole("link", { name: "학습 목록" }).click();
   await expect(page.getByText(title)).toBeVisible();
+  await page.getByRole("link", { name: "콘텐츠 관리" }).click();
+  await page.setViewportSize({ width: 320, height: 844 });
+  const category = "QA-" + randomUUID().slice(0, 8),
+    renamed = category + "-2";
+  await page.getByText("카테고리 관리").click();
+  await page.getByLabel("새 카테고리 이름").fill(category);
+  await page.getByRole("button", { name: "추가", exact: true }).click();
+  const row = page
+    .locator("form.category")
+    .filter({ has: page.getByLabel(category + " 이름") });
+  await row.locator("input[name=name]").fill(renamed);
+  await row.getByText("저장").click();
+  await expect(page.getByLabel(renamed + " 이름")).toBeVisible();
+  await page.getByText("새 학습 작성").click();
+  await page.getByText("취소").click();
+  await page.getByText("새 학습 작성").click();
+  await page
+    .getByRole("combobox", { name: "카테고리", exact: true })
+    .selectOption({ label: renamed });
+  const newTitle = "검증 " + randomUUID();
+  for (const [name, value] of Object.entries({
+    제목: newTitle,
+    "한 줄 소개": "소개",
+    "핵심 개념": "개념",
+    "실무 사례": "사례",
+    주의점: "주의",
+    "HTTPS 출처": "https://git-scm.com/docs/git-status",
+    "확인 문제": "확인",
+    "정답 해설": "해설",
+  })) {
+    await page.getByLabel(name, { exact: true }).fill(value);
+  }
+  await page.getByText("보기 추가").click();
+  await expect(page.getByLabel("보기 3")).toBeVisible();
+  await page.getByText("마지막 보기 삭제").click();
+  await page.getByLabel("보기 1").fill("A");
+  await page.getByLabel("보기 2").fill("B");
+  for (const input of await page.getByLabel("보기 해설").all())
+    await input.fill("근거");
+  await page
+    .getByRole("combobox", { name: "정답", exact: true })
+    .selectOption("A");
+  await page.getByText("미리보기").click();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBeTruthy();
+  await page.screenshot({
+    path: info.outputPath("admin-320.png"),
+    fullPage: true,
+  });
+  await page.getByText("초안 저장").click();
+  const draft = page
+    .locator("details")
+    .filter({ has: page.locator("summary", { hasText: newTitle }) });
+  await draft.locator("summary").click();
+  await draft.getByText("검토 요청").click();
+  await draft.getByText("공개하기").click();
+  await expect(draft.locator("summary")).toContainText("공개");
+  await page.getByRole("link", { name: "학습 목록" }).click();
+  await page.getByRole("button", { name: renamed }).click();
+  await expect(page.getByText(newTitle)).toBeVisible();
+  await page.getByRole("link", { name: "콘텐츠 관리" }).click();
+  await page.getByText("카테고리 관리").click();
+  const updated = page
+    .locator("form.category")
+    .filter({ has: page.getByLabel(renamed + " 이름") });
+  await updated.getByRole("checkbox").uncheck();
+  const saved = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/admin/categories") &&
+      r.request().method() === "POST",
+  );
+  await updated.getByText("저장").click();
+  expect((await saved).ok()).toBeTruthy();
+  await draft.locator("summary").click();
+  page.once("dialog", (dialog) => dialog.accept());
+  await draft.getByRole("button", { name: "보관" }).click();
+  await expect(draft.locator("summary")).toContainText("보관");
+  await page.getByRole("link", { name: "학습 목록" }).click();
+  await expect(page.getByText("디스크 여유 공간 확인하기")).toBeVisible();
+  await expect(page.getByText(newTitle)).toHaveCount(0);
+  // Exercise real cursor boundaries using only this run's isolated test account.
+  const fixture = (sql: string) =>
+    execFileSync(
+      "docker",
+      [
+        "compose",
+        "exec",
+        "-T",
+        "db",
+        "psql",
+        "-U",
+        "stackup",
+        "-d",
+        "stackup_e2e",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-v",
+        "email=" + email,
+        "-v",
+        "category=" + renamed,
+      ],
+      { input: sql },
+    );
+  fixture(`begin;
+    update categories set active=true where name=:'category';
+    with lessons_added as (
+      insert into lessons(category_id) select id from categories cross join generate_series(1,25) where name=:'category' returning id
+    ), versions as (
+      insert into revisions(lesson_id,version,status,body,published_at)
+      select id,1,'PUBLISHED',(select body from revisions where id=1)||jsonb_build_object('title','페이지 검증 '||id),now() from lessons_added returning id
+    )
+    insert into attempts(user_id,revision_id,day,answer,correct)
+    select u.id,v.id,current_date,'df -h',true from users u cross join versions v where u.email=:'email';
+    commit;`);
+  try {
+    await page.reload();
+    await page.getByRole("button", { name: renamed }).click();
+    await expect(page.locator("a.card")).toHaveCount(24);
+    await page.getByText("학습 더 보기").click();
+    await expect(page.locator("a.card")).toHaveCount(25);
+    await page.getByRole("link", { name: "학습 기록", exact: true }).click();
+    await expect(page.locator("summary")).toHaveCount(20);
+    await page.getByRole("button", { name: "더 보기", exact: true }).click();
+    await expect(page.locator("summary")).toHaveCount(25);
+    await page.getByRole("link", { name: "콘텐츠 관리" }).click();
+    await expect(page.locator("summary")).toHaveCount(21);
+    await page.getByText("이전 버전 더 보기").click();
+    await expect(page.locator("summary").nth(21)).toBeVisible();
+    await expect(
+      page.locator("summary").filter({ hasText: newTitle }),
+    ).toBeVisible();
+  } finally {
+    fixture("update categories set active=false where name=:'category';");
+  }
 });

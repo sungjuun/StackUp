@@ -18,8 +18,9 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {"server.servlet.session.cookie.secure=false", "springdoc.api-docs.enabled=true"})
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class FlowTest {
-  static final PostgreSQLContainer pg = new PostgreSQLContainer("postgres:17.6-alpine");
+  static final PostgreSQLContainer pg = new PostgreSQLContainer("postgres:17.12-alpine");
 
   @DynamicPropertySource
   static void database(DynamicPropertyRegistry r) {
@@ -166,6 +167,116 @@ class FlowTest {
     reader.call("GET", "/lessons/" + first, null, 404);
     assertEquals("0", reader.get("/history").get(0).get("answer").asString());
     assertTrue(reader.submit(second, "1").get("correct").asBoolean());
+  }
+
+  Client editor() throws Exception {
+    Client c = new Client();
+    c.register();
+    db.sql("update users set role='ADMIN' where email=?").param(c.email).update();
+    c.login();
+    return c;
+  }
+
+  @Test
+  void revokedRoleAndReusedEmailDoNotInheritSessions() throws Exception {
+    Client c = editor();
+    c.get("/admin");
+    db.sql("update users set role='USER' where email=?").param(c.email).update();
+    c.call("GET", "/admin", null, 403);
+    c.call("POST", "/admin/categories", Map.of("name", "blocked", "active", true), 403);
+    db.sql("delete from users where email=?").param(c.email).update();
+    Client replacement = new Client();
+    replacement.csrf();
+    replacement.call(
+        "POST", "/signup", Map.of("email", c.email, "password", replacement.pass), 201);
+    c.call("GET", "/history", null, 401);
+    c.call("PUT", "/me", Map.of("nickname", "wrong", "goal", 1, "zone", "UTC"), 401);
+  }
+
+  @Test
+  void olderReviewCannotReplacePublishedOrArchivedNewerVersion() throws Exception {
+    Client c = editor();
+    var body = c.get("/admin").get("revisions").get(0).get("body");
+    long first =
+        c.call("POST", "/admin/revisions", Map.of("categoryId", 1, "body", body), 200).asLong();
+    long lesson = c.get("/admin").get("revisions").get(0).get("lessonId").asLong();
+    long second =
+        c.call(
+                "POST",
+                "/admin/revisions",
+                Map.of("categoryId", 1, "lessonId", lesson, "body", body),
+                200)
+            .asLong();
+    String path = "/admin/revisions/" + first;
+    c.call("PUT", path, Map.of("status", "IN_REVIEW"), 200);
+    publish(c, second);
+    c.call("PUT", path, Map.of("status", "PUBLISHED"), 409);
+    c.get("/lessons/" + second);
+    c.call("PUT", "/admin/revisions/" + second, Map.of("status", "ARCHIVED"), 200);
+    c.call("PUT", path, Map.of("status", "PUBLISHED"), 409);
+    c.call("POST", "/lessons/" + second + "/attempts", Map.of("answer", "x"), 404);
+  }
+
+  @Test
+  void oversizedChunkedJsonAndUnsafeLinksAreRejected() throws Exception {
+    Client c = editor();
+    var body =
+        (tools.jackson.databind.node.ObjectNode)
+            c.get("/admin").get("revisions").get(0).get("body").deepCopy();
+    body.put("source", "javascript:alert(1)");
+    c.call("POST", "/admin/revisions", Map.of("categoryId", 1, "body", body), 400);
+    for (int size : new int[] {32, 70000}) {
+      byte[] payload =
+          ("{\"nickname\":\"tester\",\"goal\":1,\"zone\":\"UTC\"}" + " ".repeat(size)).getBytes();
+      var req =
+          HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/me"))
+              .header("Cookie", c.cookie)
+              .header("X-CSRF-TOKEN", c.token)
+              .header("Content-Type", "application/json")
+              .PUT(
+                  HttpRequest.BodyPublishers.ofInputStream(
+                      () -> new java.io.ByteArrayInputStream(payload)))
+              .build();
+      assertEquals(
+          size > 65536 ? 413 : 200,
+          c.http.send(req, HttpResponse.BodyHandlers.discarding()).statusCode());
+    }
+  }
+
+  @Test
+  @Order(Integer.MAX_VALUE)
+  void cursorPagesAndHistoryRetainTheOriginalQuestion() throws Exception {
+    Client c = editor();
+    long category =
+        c.call("POST", "/admin/categories", Map.of("name", "Paging", "active", true), 200).asLong();
+    var body = c.get("/admin").get("revisions").get(0).get("body");
+    for (int i = 0; i < 25; i++) {
+      long id =
+          c.call("POST", "/admin/revisions", Map.of("categoryId", category, "body", body), 200)
+              .asLong();
+      publish(c, id);
+      c.submit(id, body.get("answer").asString());
+    }
+    var page = c.get("/catalog?category=Paging");
+    assertEquals(24, page.size());
+    assertEquals(
+        1, c.get("/catalog?category=Paging&after=" + page.get(23).get("lessonId").asLong()).size());
+    var history = c.get("/history");
+    assertEquals(20, history.size());
+    assertEquals(body.get("question"), history.get(0).get("question"));
+    assertEquals(5, c.get("/history?before=" + history.get(19).get("id").asLong()).size());
+    assertEquals(3, c.get("/history?limit=3").size());
+    c.call("GET", "/history?limit=1000", null, 400);
+    var admin = c.get("/admin");
+    assertEquals(20, admin.get("revisions").size());
+    assertTrue(c.get("/admin?before=" + admin.get("next").asLong()).get("revisions").size() >= 5);
+    c.call(
+        "POST",
+        "/admin/categories",
+        Map.of("id", category, "name", "Paging", "active", false),
+        200);
+    assertEquals(0, c.get("/catalog?category=Paging").size());
+    assertEquals(20, c.get("/history").size());
   }
 
   void publish(Client c, long id) throws Exception {

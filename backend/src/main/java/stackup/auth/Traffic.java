@@ -2,7 +2,7 @@ package stackup.auth;
 
 import jakarta.servlet.*;
 import jakarta.servlet.http.*;
-import java.io.IOException;
+import java.io.*;
 import java.util.*;
 import org.slf4j.*;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -35,6 +35,59 @@ final class Traffic extends OncePerRequestFilter {
     if (r.getContentLengthLong() > 65536) {
       s.setStatus(413);
       return;
+    }
+    if (path.equals("/api/login") && "POST".equals(r.getMethod())) {
+      if (r.getQueryString() != null) {
+        s.setStatus(400);
+        return;
+      }
+      String password = r.getParameter("password");
+      if (password == null
+          || password.indexOf(0) >= 0
+          || password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
+        s.setStatus(401);
+        return;
+      }
+    }
+    // A chunked JSON request may have no declared length. Bound it before MVC deserialization.
+    if (r.getContentLengthLong() < 0
+        && ("POST".equals(r.getMethod()) || "PUT".equals(r.getMethod()))
+        && r.getContentType() != null
+        && r.getContentType().toLowerCase(Locale.ROOT).contains("json")) {
+      byte[] bytes = r.getInputStream().readNBytes(65537);
+      if (bytes.length > 65536) {
+        s.setStatus(413);
+        return;
+      }
+      r =
+          new HttpServletRequestWrapper(r) {
+            @Override
+            public ServletInputStream getInputStream() {
+              return new ServletInputStream() {
+                final ByteArrayInputStream input = new ByteArrayInputStream(bytes);
+
+                public int read() {
+                  return input.read();
+                }
+
+                public int read(byte[] b, int off, int len) {
+                  return input.read(b, off, len);
+                }
+
+                public boolean isFinished() {
+                  return input.available() == 0;
+                }
+
+                public boolean isReady() {
+                  return true;
+                }
+
+                public void setReadListener(ReadListener listener) {
+                  throw new UnsupportedOperationException();
+                }
+              };
+            }
+          };
     }
     long start = System.nanoTime();
     try {

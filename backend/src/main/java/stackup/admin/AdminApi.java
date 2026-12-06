@@ -26,11 +26,16 @@ public class AdminApi {
   public record Category(Long id, @NotBlank @Size(max = 40) String name, boolean active) {}
 
   @GetMapping
-  LessonOverview list() {
-    return new LessonOverview(service.categories(), service.revisions());
+  LessonOverview list(@RequestParam(required = false) Long before) {
+    var page = service.revisions(before == null ? Long.MAX_VALUE : before);
+    return new LessonOverview(
+        service.categories(),
+        page.stream().limit(20).toList(),
+        page.size() > 20 ? page.get(19).id() : null);
   }
 
-  public record LessonOverview(List<Category> categories, List<Publishing.Revision> revisions) {}
+  public record LessonOverview(
+      List<Category> categories, List<Publishing.Revision> revisions, Long next) {}
 
   @PostMapping("/categories")
   long category(Principal p, @Valid @RequestBody Category c) {

@@ -13,11 +13,11 @@ const schema = z.object({
       "비밀번호는 UTF-8 기준 72바이트까지 가능합니다.",
     ),
 });
-function target() {
-  const id = new URLSearchParams(location.search).get("lesson");
+function target(query: string) {
+  const id = new URLSearchParams(query).get("lesson");
   return id && /^\d+$/.test(id) ? "/learn/" + id : "/home";
 }
-export function Auth({ signup }: { signup: boolean }) {
+export function Auth({ signup, query }: { signup: boolean; query: string }) {
   const {
     register,
     handleSubmit,
@@ -31,7 +31,7 @@ export function Auth({ signup }: { signup: boolean }) {
         try {
           if (signup) await api("/signup", "POST", values);
           await api("/login", "POST", new URLSearchParams(values));
-          location.assign(signup ? "/settings" + location.search : target());
+          location.assign(signup ? "/settings" + query : target(query));
         } catch (e) {
           set(message(e));
         }
@@ -69,13 +69,13 @@ export function Auth({ signup }: { signup: boolean }) {
       <button className="primary" disabled={isSubmitting}>
         {signup ? "가입하고 계속하기" : "로그인"}
       </button>
-      <a className="ink" href={signup ? "/login" : "/signup"}>
+      <a className="ink" href={(signup ? "/login" : "/signup") + query}>
         {signup ? "이미 계정이 있나요? 로그인" : "처음이신가요? 회원가입"}
       </a>
     </form>
   );
 }
-export function Settings({ user: u }: { user: User }) {
+export function Settings({ user: u, query }: { user: User; query: string }) {
   const [error, set] = useState(""),
     [busy, wait] = useState(false);
   return (
@@ -91,7 +91,7 @@ export function Settings({ user: u }: { user: User }) {
             goal: Number(f.get("goal")),
             zone: f.get("zone"),
           });
-          location.assign(target());
+          location.assign(target(query));
         } catch (e) {
           set(message(e));
           wait(false);
@@ -139,7 +139,7 @@ export function Settings({ user: u }: { user: User }) {
         onClick={async () => {
           try {
             await api("/logout", "POST");
-            location.reload();
+            location.replace(new URL("/login", location.origin));
           } catch (e) {
             set(message(e));
           }

@@ -28,10 +28,11 @@ public class Publishing {
         .list();
   }
 
-  List<Revision> revisions() {
+  List<Revision> revisions(long before) {
     return db.sql(
             "select r.id,l.id,l.category_id,r.version,r.status,r.body from revisions r join lessons"
-                + " l on l.id=r.lesson_id order by r.id desc")
+                + " l on l.id=r.lesson_id where r.id < ? order by r.id desc limit 21")
+        .param(before)
         .query(
             (r, i) ->
                 new Revision(
@@ -42,6 +43,15 @@ public class Publishing {
                     r.getString(5),
                     json.readValue(r.getString(6), Content.class)))
         .list();
+  }
+
+  // Serialize role revocation against writes already in flight.
+  private void requireEditor(long actor) {
+    if (db.sql("select id from users where id=? and role='ADMIN' for share")
+        .param(actor)
+        .query(Long.class)
+        .optional()
+        .isEmpty()) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
   }
 
   private void audit(long actor, String action, long target) {
@@ -56,6 +66,7 @@ public class Publishing {
 
   @Transactional
   public long category(long actor, AdminApi.Category c) {
+    requireEditor(actor);
     long id =
         (c.id() == null
                 ? db.sql("insert into categories(name,active) values(?,?) returning id")
@@ -71,6 +82,7 @@ public class Publishing {
 
   @Transactional
   public long create(long actor, AdminApi.Draft d) {
+    requireEditor(actor);
     d.body().check();
     long lesson =
         d.lessonId() == null
@@ -97,6 +109,7 @@ public class Publishing {
 
   @Transactional
   public void move(long actor, long id, String next) {
+    requireEditor(actor);
     long lesson =
         db.sql(
                 "select l.id from lessons l join revisions r on r.lesson_id=l.id where r.id=? for"
@@ -112,6 +125,16 @@ public class Publishing {
         || old.equals("IN_REVIEW") && next.equals("PUBLISHED")))
       throw new ResponseStatusException(HttpStatus.CONFLICT);
     if (next.equals("PUBLISHED")) {
+      boolean superseded =
+          db.sql(
+                  """
+                  select exists(select 1 from revisions where lesson_id=? and published_at is not null
+                    and version>(select version from revisions where id=?))
+                  """)
+              .params(lesson, id)
+              .query(Boolean.class)
+              .single();
+      if (superseded) throw new ResponseStatusException(HttpStatus.CONFLICT);
       db.sql(
               "update revisions set status='ARCHIVED',updated_at=now() where lesson_id=? and"
                   + " status='PUBLISHED' returning id")
@@ -120,7 +143,11 @@ public class Publishing {
           .list()
           .forEach(prev -> audit(actor, "ARCHIVED", prev));
     }
-    db.sql("update revisions set status=?,updated_at=now() where id=?").params(next, id).update();
+    db.sql(
+            "update revisions set status=?,updated_at=now(),published_at=case when ? then now()"
+                + " else published_at end where id=?")
+        .params(next, next.equals("PUBLISHED"), id)
+        .update();
     audit(actor, next, id);
   }
 }

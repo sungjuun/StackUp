@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { api, kinds, message } from "./api";
 import { Failure } from "./ui";
 
@@ -46,17 +46,24 @@ const fields = {
   explanation: "정답 해설",
 };
 export default function Admin() {
-  const q = useQuery({
+  const q = useInfiniteQuery({
     queryKey: ["admin"],
-    queryFn: () =>
-      api<{ categories: Category[]; revisions: Revision[] }>("/admin"),
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
+      api<{
+        categories: Category[];
+        revisions: Revision[];
+        next: number | null;
+      }>("/admin" + (pageParam ? "?before=" + pageParam : "")),
+    getNextPageParam: (page) => page.next ?? undefined,
   });
   const [edit, set] = useState<Revision | null | undefined>(),
     [error, fail] = useState(""),
     [busy, wait] = useState(false);
   if (q.error) return <Failure error={q.error} />;
   if (!q.data) return <p>관리 자료를 불러오는 중…</p>;
-  const { categories, revisions } = q.data;
+  const categories = q.data.pages[0].categories,
+    revisions = q.data.pages.flatMap((p) => p.revisions);
   async function send(path: string, data: unknown, method = "POST") {
     wait(true);
     fail("");
@@ -65,8 +72,10 @@ export default function Admin() {
       await q.refetch();
       set(undefined);
       window.scrollTo(0, 0);
+      return true;
     } catch (e) {
       fail(message(e));
+      return false;
     } finally {
       wait(false);
     }
@@ -92,20 +101,23 @@ export default function Admin() {
             {[...categories, { id: 0, name: "", active: true }].map((c) => (
               <form
                 className="row category"
-                key={c.id + c.name}
+                key={JSON.stringify(c)}
                 onSubmit={(e) => {
                   e.preventDefault();
-                  const f = new FormData(e.currentTarget);
+                  const form = e.currentTarget;
+                  const f = new FormData(form);
                   void send("categories", {
                     id: c.id || null,
                     name: f.get("name"),
                     active: f.has("active"),
+                  }).then((ok) => {
+                    if (ok && !c.id) form.reset();
                   });
                 }}
               >
                 <input
                   name="name"
-                  aria-label="카테고리 이름"
+                  aria-label={c.id ? c.name + " 이름" : "새 카테고리 이름"}
                   required
                   maxLength={40}
                   defaultValue={c.name}
@@ -180,6 +192,14 @@ export default function Admin() {
               </div>
             </details>
           ))}
+          {q.hasNextPage && (
+            <button
+              disabled={busy || q.isFetchingNextPage}
+              onClick={() => q.fetchNextPage()}
+            >
+              이전 버전 더 보기
+            </button>
+          )}
         </>
       )}
     </section>
@@ -223,11 +243,23 @@ function Editor({
 }) {
   const [b, set] = useState(initial?.body || blank),
     [cat, choose] = useState(initial?.categoryId || categories[0]?.id);
+  const limits = {
+    title: 100,
+    summary: 180,
+    concept: 3000,
+    example: 2000,
+    caution: 1000,
+    source: 500,
+    question: 1200,
+    answer: 300,
+    explanation: 1500,
+  };
   function field(k: keyof typeof fields) {
     return (
       <label key={k}>
         {fields[k]}
         <textarea
+          maxLength={limits[k]}
           rows={["concept", "example", "question"].includes(k) ? 4 : 2}
           required
           value={b[k]}
@@ -241,7 +273,16 @@ function Editor({
       className="form panel"
       onSubmit={(e) => {
         e.preventDefault();
-        save({ lessonId: initial?.lessonId, categoryId: cat, body: b });
+        save({
+          lessonId: initial?.lessonId,
+          categoryId: cat,
+          body: {
+            ...b,
+            answer: b.answer.trim(),
+            source: b.source.trim(),
+            options: b.options.map((o) => o.trim()),
+          },
+        });
       }}
     >
       <h2>{initial ? "새 버전 작성" : "새 학습 작성"}</h2>
@@ -319,6 +360,7 @@ function Editor({
             보기 {i + 1}
             <input
               required
+              maxLength={300}
               readOnly={b.kind === "OX"}
               value={o}
               onChange={(e) =>
@@ -336,6 +378,7 @@ function Editor({
             보기 해설
             <input
               required
+              maxLength={500}
               value={b.reasons[i]}
               onChange={(e) =>
                 set({

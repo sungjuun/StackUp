@@ -36,16 +36,17 @@ public class AuthApi {
   @PostMapping("/signup")
   @ResponseStatus(org.springframework.http.HttpStatus.CREATED)
   void signup(@Valid @RequestBody Signup s) {
-    if (s.password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72)
+    if (s.password.indexOf(0) >= 0
+        || s.password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72)
       throw new IllegalArgumentException();
-    Account a = new Account();
-    a.email = Accounts.normalize(s.email);
-    a.hash = encoder.encode(s.password);
-    users.save(a);
+    if (users.register(Accounts.normalize(s.email), encoder.encode(s.password)) == 0)
+      throw new org.springframework.web.server.ResponseStatusException(
+          org.springframework.http.HttpStatus.CONFLICT);
   }
 
   @GetMapping("/me")
-  Object me(Principal p) {
+  Object me(Principal p, CsrfToken token, jakarta.servlet.http.HttpServletResponse response) {
+    response.setHeader("X-CSRF-TOKEN", token.getToken());
     return p == null ? Map.of() : users.current(p).profile();
   }
 

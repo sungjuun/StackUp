@@ -692,3 +692,57 @@ input {
     margin-bottom: 16px;
   }
 }
+/* Keep long commands, source URLs and time zone names inside the viewport. */
+.study,
+.form,
+.records {
+  grid-template-columns: minmax(0, 1fr);
+}
+.form label,
+.panel,
+.records details,
+.form select,
+.form textarea,
+.form input {
+  min-width: 0;
+  max-width: 100%;
+}
+.study .row,
+.actions {
+  flex-wrap: wrap;
+}
+summary {
+  padding-block: 6px;
+}
+@media (max-width: 800px) {
+  html {
+    scroll-padding-bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+  .inside {
+    padding-bottom: calc(120px + env(safe-area-inset-bottom));
+  }
+  nav a {
+    min-width: 0;
+    text-align: center;
+  }
+  .form input,
+  .form textarea,
+  .form select {
+    font-size: 16px;
+  }
+  .filters button,
+  .theme {
+    min-height: 44px;
+  }
+}
+@media (max-width: 360px) {
+  .public .push {
+    gap: 5px;
+  }
+  .copy .row {
+    flex-wrap: wrap;
+  }
+  .copy .row a {
+    padding-inline: 9px;
+  }
+}

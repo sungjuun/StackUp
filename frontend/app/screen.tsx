@@ -1,10 +1,13 @@
 "use client";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useDaily } from "./daily";
 import { useState } from "react";
 import {
   QueryClient,
   QueryClientProvider,
   useQuery,
+  useInfiniteQuery,
 } from "@tanstack/react-query";
 import {
   ArrowRight,
@@ -18,7 +21,7 @@ import {
   ChevronRight,
   Layers3,
 } from "lucide-react";
-import { api, Card, User, daily } from "./api";
+import { api, Card, User, pageOf, lessonQuery } from "./api";
 import { Cards, Failure, Logo } from "./ui";
 import { Auth, Settings } from "./account";
 import { Lesson, HistoryList } from "./study";
@@ -45,8 +48,12 @@ function Theme() {
       aria-label="밝은 테마와 어두운 테마 전환"
       onClick={() => {
         const el = document.documentElement;
-        localStorage.theme = el.dataset.theme =
-          el.dataset.theme === "dark" ? "light" : "dark";
+        el.dataset.theme = el.dataset.theme === "dark" ? "light" : "dark";
+        try {
+          localStorage.theme = el.dataset.theme;
+        } catch {
+          /* Theme still applies to this page. */
+        }
       }}
     >
       <Sun className="sun" />
@@ -55,6 +62,7 @@ function Theme() {
   );
 }
 function Screen({ path }: { path: string }) {
+  const query = lessonQuery(path, useSearchParams().toString());
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<User>("/me") });
   if (me.error) return <Failure error={me.error} />;
   const u = me.data;
@@ -75,8 +83,8 @@ function Screen({ path }: { path: string }) {
             </Link>
             <div className="push row">
               <Theme />
-              <Link href="/login">로그인</Link>
-              <Link className="primary" href="/signup">
+              <Link href={"/login" + query}>로그인</Link>
+              <Link className="primary" href={"/signup" + query}>
                 무료 시작
               </Link>
             </div>
@@ -88,7 +96,7 @@ function Screen({ path }: { path: string }) {
           ) : path === "library" ? (
             <Library guest />
           ) : (
-            <Auth signup={path === "signup"} />
+            <Auth signup={path === "signup"} query={query} />
           )}
         </main>
       </>
@@ -111,17 +119,19 @@ function Screen({ path }: { path: string }) {
     <div className="workspace">
       <aside>
         <Logo />
-        <nav>
-          {menu.map(([id, name, I]) => (
-            <a
-              key={id}
-              aria-current={active === id ? "page" : undefined}
-              href={"/" + id}
-            >
-              <I size={20} />
-              {name}
-            </a>
-          ))}
+        <nav aria-label="주 메뉴">
+          {(u.nickname ? menu : menu.filter(([id]) => id === "settings")).map(
+            ([id, name, I]) => (
+              <a
+                key={id}
+                aria-current={active === id ? "page" : undefined}
+                href={"/" + id}
+              >
+                <I size={20} />
+                {name}
+              </a>
+            ),
+          )}
         </nav>
       </aside>
       <div className="body">
@@ -137,7 +147,7 @@ function Screen({ path }: { path: string }) {
         </header>
         <main className="wrap inside">
           {active === "settings" ? (
-            <Settings user={u} />
+            <Settings user={u} query={query} />
           ) : active === "admin" ? (
             <Admin />
           ) : active === "history" ? (
@@ -191,12 +201,6 @@ function Landing() {
     </>
   );
 }
-function useCatalog() {
-  return useQuery({
-    queryKey: ["catalog"],
-    queryFn: () => api<Card[]>("/catalog"),
-  });
-}
 function Library({
   guest = false,
   landing = false,
@@ -204,9 +208,24 @@ function Library({
   guest?: boolean;
   landing?: boolean;
 }) {
-  const q = useCatalog(),
-    [filter, set] = useState("전체");
-  const items = q.data || [];
+  const [filter, set] = useState("");
+  const categories = useQuery({
+    queryKey: ["categories"],
+    queryFn: () => api<string[]>("/catalog/categories"),
+  });
+  const q = useInfiniteQuery({
+    queryKey: ["catalog", filter],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
+      pageOf<Card>(
+        "/catalog?after=" +
+          pageParam +
+          (filter ? "&category=" + encodeURIComponent(filter) : ""),
+      ),
+    getNextPageParam: (page) => page.next,
+  });
+  const items = q.data?.pages.flatMap((page) => page.items) || [];
+  if (categories.error) return <Failure error={categories.error} />;
   return (
     <section id="explore" className="library">
       <div className="row">
@@ -224,32 +243,39 @@ function Library({
       ) : (
         <>
           <div className="filters">
-            {["전체", ...new Set(items.map((c) => c.category))].map((x) => (
+            {["", ...(categories.data || [])].map((x) => (
               <button
                 key={x}
                 aria-pressed={filter === x}
                 onClick={() => set(x)}
               >
-                {x}
+                {x || "전체"}
               </button>
             ))}
           </div>
           <Cards
             guest={guest}
-            items={items
-              .filter((c) => filter === "전체" || c.category === filter)
-              .slice(0, landing && filter === "전체" ? 6 : undefined)}
+            items={landing && !filter ? items.slice(0, 6) : items}
           />
+          {(!landing || filter) && q.hasNextPage && (
+            <button
+              className="section"
+              disabled={q.isFetchingNextPage}
+              onClick={() => q.fetchNextPage()}
+            >
+              학습 더 보기
+            </button>
+          )}
         </>
       )}
     </section>
   );
 }
 function Home({ user: u }: { user: User }) {
-  const q = useCatalog();
+  const q = useDaily(u);
   if (q.error) return <Failure error={q.error} />;
   if (!q.data) return <p>오늘의 학습을 준비하는 중…</p>;
-  const list = daily(q.data, u.today, u.goal),
+  const list = q.data,
     done = list.filter((x) => x.done).length,
     next = list.find((x) => !x.done);
   return (

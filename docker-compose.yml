@@ -1,7 +1,7 @@
 name: stackup
 services:
   db:
-    image: postgres:17.6-alpine
+    image: postgres:17.12-alpine
     environment:
       POSTGRES_DB: stackup
       POSTGRES_USER: stackup

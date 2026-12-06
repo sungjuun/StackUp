@@ -21,6 +21,7 @@ public class LessonStore {
 
   public record Card(
       long id,
+      long lessonId,
       String category,
       String title,
       String summary,
@@ -33,6 +34,7 @@ public class LessonStore {
       long id,
       String title,
       LocalDate day,
+      String question,
       String submitted,
       boolean correct,
       String answer,
@@ -58,19 +60,43 @@ public class LessonStore {
       " from revisions r join lessons l on l.id=r.lesson_id join categories c on c.id=l.category_id"
           + " where r.status='PUBLISHED' and c.active ";
 
-  public List<Card> catalog(Account a) {
+  public List<String> categories() {
+    return db.sql("select distinct c.name" + PUBLIC + "order by c.name").query(String.class).list();
+  }
+
+  public List<Long> publishedIds() {
+    return db.sql("select r.id" + PUBLIC + "order by l.id").query(Long.class).list();
+  }
+
+  public List<Card> catalog(Account a, long after, String category, List<Long> ids) {
+    String filter = " and l.id>?";
+    var args = new ArrayList<Object>();
+    args.add(a == null ? 0L : a.id);
+    args.add(a == null ? LocalDate.EPOCH : a.today());
+    args.add(after);
+    if (category != null) {
+      filter += " and c.name=?";
+      args.add(category);
+    }
+    if (ids != null) {
+      if (ids.isEmpty() || ids.size() > 3) throw new IllegalArgumentException();
+      filter += " and r.id in (" + String.join(",", Collections.nCopies(ids.size(), "?")) + ")";
+      args.addAll(ids);
+    }
     return db.sql(
             """
             select r.id,c.name,r.body->>'title',r.body->>'summary',(r.body->>'minutes')::int,r.body->>'level',r.body->>'kind',
-            exists(select 1 from attempts t where t.user_id=? and t.day=? and t.revision_id=r.id)
+            exists(select 1 from attempts t where t.user_id=? and t.day=? and t.revision_id=r.id),l.id
             """
                 + PUBLIC
-                + "order by l.id")
-        .params(a == null ? 0L : a.id, a == null ? LocalDate.EPOCH : a.today())
+                + filter
+                + " order by l.id limit 25")
+        .params(args)
         .query(
             (r, i) ->
                 new Card(
                     r.getLong(1),
+                    r.getLong(9),
                     r.getString(2),
                     r.getString(3),
                     r.getString(4),
@@ -108,8 +134,8 @@ public class LessonStore {
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
   }
 
-  public List<Result> history(Account a, long before) {
-    return results(a.id, "and t.id<? order by t.id desc limit 20", before);
+  public List<Result> history(Account a, long before, int limit) {
+    return results(a.id, "and t.id<? order by t.id desc limit ?", before, limit);
   }
 
   private List<Result> results(long user, String filter, Object... args) {
@@ -126,6 +152,7 @@ public class LessonStore {
                   r.getLong(1),
                   b.title(),
                   r.getObject(3, LocalDate.class),
+                  b.question(),
                   r.getString(4),
                   r.getBoolean(5),
                   b.answer(),

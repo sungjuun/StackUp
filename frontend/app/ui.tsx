@@ -32,18 +32,16 @@ export function Failure({ error }: { error: Error }) {
   );
 }
 export function Icon({ name }: { name: string }) {
-  const I =
-    (
-      {
-        Linux: Terminal,
-        Git: GitBranch,
-        Database,
-        Backend: Server,
-        Docker: Boxes,
-        JavaScript: Braces,
-        "Web Server": Globe,
-      } as Record<string, typeof Terminal>
-    )[name] || BookOpen;
+  const icons: Record<string, typeof Terminal> = {
+    Linux: Terminal,
+    Git: GitBranch,
+    Database,
+    Backend: Server,
+    Docker: Boxes,
+    JavaScript: Braces,
+    "Web Server": Globe,
+  };
+  const I = Object.hasOwn(icons, name) ? icons[name] : BookOpen;
   return (
     <span className="tile" data-name={name}>
       <I size={23} />
