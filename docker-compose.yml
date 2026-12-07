@@ -15,5 +15,14 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
+  mailpit:
+    image: axllent/mailpit:v1.31.3
+    profiles: ["account-mail"]
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    environment:
+      MP_MAX_MESSAGES: "100"
+      MP_MAX_AGE: "1d"
 volumes:
   data: {}

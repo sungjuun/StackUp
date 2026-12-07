@@ -70,6 +70,7 @@ export function Cards({
           </div>
           <h3>{c.title}</h3>
           <p>{c.summary}</p>
+          {c.tags.length > 0 && <small>{c.tags.join(" · ")}</small>}
           <div className="meta">
             <span className="badge">{c.level}</span>
             <Clock3 size={15} />
@@ -88,6 +89,7 @@ export function Feedback({ result: r }: { result: Result }) {
       <h2 className={r.correct ? "good" : "ink"}>
         {r.correct ? "정답입니다!" : "정답과 이유를 확인해 보세요"}
       </h2>
+      {r.earnedXp > 0 && <p className="good">첫 제출 · +{r.earnedXp} XP</p>}
       <p>
         내 답 <b>{r.submitted}</b>
       </p>

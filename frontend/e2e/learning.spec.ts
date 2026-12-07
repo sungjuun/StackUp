@@ -36,6 +36,7 @@ test("가입, 목표, 학습, 채점, 기록과 재로그인", async ({ page }, 
   await page.getByLabel("내 답").fill("df -h");
   await page.getByRole("button", { name: "제출하고 채점하기" }).click();
   await expect(page.getByText("정답입니다!")).toBeVisible();
+  await expect(page.getByText("첫 제출 · +10 XP")).toBeVisible();
   await page.getByText("학습 기록 보기").click();
   await expect(page.locator("summary")).toContainText("디스크 여유");
   await page.getByRole("link", { name: "내 설정" }).click();
@@ -43,6 +44,10 @@ test("가입, 목표, 학습, 채점, 기록과 재로그인", async ({ page }, 
   await credentials();
   await page.getByRole("button", { name: "로그인", exact: true }).click();
   await expect(page.getByText("테스트 학습자님, 반가워요!")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "레벨 1" })).toBeVisible();
+  await expect(
+    page.getByRole("progressbar", { name: "다음 레벨 진행률" }),
+  ).toHaveAttribute("aria-valuenow", "10");
   await expect(page.locator("summary")).toContainText("디스크 여유");
   await page.screenshot({ path: info.outputPath("home.png"), fullPage: true });
   await page.getByRole("link", { name: "오늘의 학습 시작" }).click();

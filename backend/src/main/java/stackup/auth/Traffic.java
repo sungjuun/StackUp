@@ -3,13 +3,48 @@ package stackup.auth;
 import jakarta.servlet.*;
 import jakarta.servlet.http.*;
 import java.io.*;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.util.*;
 import org.slf4j.*;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 final class Traffic extends OncePerRequestFilter {
   private final Map<String, Integer> counts = new HashMap<>();
+  private final InetAddress trustedProxy;
   private long minute;
+
+  Traffic() {
+    this("");
+  }
+
+  Traffic(String proxy) {
+    trustedProxy = literal(proxy);
+    if (!proxy.isBlank() && trustedProxy == null)
+      throw new IllegalArgumentException("Invalid trusted proxy address");
+  }
+
+  private static InetAddress literal(String value) {
+    if (value == null || value.length() > 45) return null;
+    if (!(value.contains(":") && value.matches("[0-9a-fA-F:.]+"))
+        && !value.matches("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}")) return null;
+    try {
+      return InetAddress.getByName(value);
+    } catch (UnknownHostException e) {
+      return null;
+    }
+  }
+
+  String clientAddress(HttpServletRequest request) {
+    if (trustedProxy != null && trustedProxy.equals(literal(request.getRemoteAddr()))) {
+      var headers = request.getHeaders("X-StackUp-Client-IP");
+      if (headers.hasMoreElements()) {
+        var forwarded = literal(headers.nextElement());
+        if (forwarded != null && !headers.hasMoreElements()) return forwarded.getHostAddress();
+      }
+    }
+    return request.getRemoteAddr();
+  }
 
   private synchronized boolean allowed(String key, int limit) {
     long now = System.currentTimeMillis() / 60000;
@@ -26,8 +61,15 @@ final class Traffic extends OncePerRequestFilter {
     s.setHeader("X-Request-Id", id);
     s.setHeader("Cache-Control", "no-store");
     String path = r.getServletPath();
-    boolean auth = path.equals("/api/login") || path.equals("/api/signup");
-    if (!allowed(r.getRemoteAddr() + auth, auth ? 30 : 600)) {
+    boolean auth =
+        path.equals("/api/login")
+            || path.equals("/api/signup")
+            || "POST".equals(r.getMethod())
+                && path.startsWith("/api/account/")
+                && (path.endsWith("/request")
+                    || path.endsWith("/confirm")
+                    || path.endsWith("/delete"));
+    if (!allowed(clientAddress(r) + auth, auth ? 30 : 600)) {
       s.setStatus(429);
       s.setHeader("Retry-After", "60");
       return;

@@ -7,7 +7,7 @@ export default async function Page({
 }) {
   const path = (await params).path?.join("/") || "";
   if (
-    !/^(|login|signup|settings|home|library|history|admin|learn\/\d+)$/.test(
+    !/^(|login|signup|reset|settings|security|home|library|history|admin|learn\/\d+)$/.test(
       path,
     )
   )

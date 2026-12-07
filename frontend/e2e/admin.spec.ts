@@ -46,6 +46,12 @@ test("관리자 수정본 검토와 발행", async ({ page }, info) => {
   await fill();
   await page.getByRole("button", { name: "로그인", exact: true }).click();
   await page.getByRole("link", { name: "콘텐츠 관리" }).click();
+  const tag = "검증 태그 " + randomUUID().slice(0, 8);
+  await page.getByRole("button", { name: "태그 관리" }).click();
+  await page.getByLabel("새 태그 이름").fill(tag);
+  await page.getByRole("button", { name: "태그 추가" }).click();
+  await expect(page.getByLabel(tag + " 태그 이름")).toBeVisible();
+  await page.getByRole("button", { name: "학습 버전" }).click();
   const source = page
     .locator("details")
     .filter({ has: page.locator("summary", { hasText: /DNS.*공개/ }) })
@@ -63,17 +69,44 @@ test("관리자 수정본 검토와 발행", async ({ page }, info) => {
   await source.getByText("수정본 작성").click();
   const title = "DNS 검토 " + randomUUID();
   await page.getByLabel("제목").fill(title);
+  await page.getByRole("checkbox", { name: tag }).check();
   await page.getByText("미리보기").click();
   await page.getByRole("button", { name: "초안 저장" }).click();
   const summary = page.locator("summary").filter({ hasText: title });
   await summary.click();
   await page.getByRole("button", { name: "검토 요청" }).click();
   await expect(summary).toContainText("검토 중");
+  await page.getByRole("button", { name: "검토 완료 기록" }).click();
+  await expect(
+    page
+      .locator("details")
+      .filter({ has: summary })
+      .getByText(/검토 관리자 #/),
+  ).toBeVisible();
   await page.getByRole("button", { name: "공개하기" }).click();
   await expect(summary).toContainText("공개");
   await page.getByRole("link", { name: "학습 목록" }).click();
+  await page
+    .getByRole("combobox", { name: "태그", exact: true })
+    .selectOption({ label: tag });
   await expect(page.getByText(title)).toBeVisible();
+  await expect(page.locator("a.card")).toHaveCount(1);
+  await page.getByRole("link", { name: new RegExp(title) }).click();
+  await page.getByRole("button", { name: "콘텐츠 오류 신고" }).click();
+  const reason = "출처 설명 검토 " + randomUUID().slice(0, 8);
+  await page.getByLabel("오류 내용").fill(reason);
+  await page.getByRole("button", { name: "신고 보내기" }).click();
+  await expect(page.getByRole("status")).toHaveText("신고를 접수했습니다.");
   await page.getByRole("link", { name: "콘텐츠 관리" }).click();
+  await page.getByRole("button", { name: "신고 검토" }).click();
+  const reported = page.locator("article").filter({ hasText: reason });
+  await reported.getByRole("button", { name: "처리 완료로 표시" }).click();
+  await expect(reported).toHaveCount(0);
+  await page.getByRole("button", { name: "처리 완료", exact: true }).click();
+  await expect(reported).toBeVisible();
+  await page.getByRole("button", { name: "감사 로그" }).click();
+  await expect(page.getByRole("listitem").first()).toContainText("신고 처리");
+  await page.getByRole("button", { name: "학습 버전" }).click();
   await page.setViewportSize({ width: 320, height: 844 });
   const category = "QA-" + randomUUID().slice(0, 8),
     renamed = category + "-2";
@@ -210,4 +243,44 @@ test("관리자 수정본 검토와 발행", async ({ page }, info) => {
   } finally {
     fixture("update categories set active=false where name=:'category';");
   }
+  await page
+    .getByRole("button", { name: "JSON 일괄 등록", exact: true })
+    .click();
+  const importTitle = "가져오기 " + randomUUID();
+  const json = page.getByLabel("등록할 JSON");
+  const item = {
+    categoryId: 1,
+    body: {
+      title: importTitle,
+      summary: "테스트용 요약",
+      minutes: 3,
+      level: "입문",
+      concept: "개념",
+      example: "예제",
+      caution: "주의",
+      source: "https://git-scm.com/docs/git-status",
+      kind: "OUTPUT",
+      question: "출력 결과?",
+      options: [],
+      answer: "1",
+      explanation: "결과 설명",
+      reasons: [],
+    },
+  };
+  await json.fill(JSON.stringify({ items: [item, item] }));
+  await page.getByRole("button", { name: "중복 및 입력 미리보기" }).click();
+  await expect(
+    page.getByText(/묶음에 같은 카테고리와 제목이 있습니다/),
+  ).toHaveCount(2);
+  await expect(
+    page.getByRole("button", { name: "초안 일괄 등록" }),
+  ).toHaveCount(0);
+  await json.fill(JSON.stringify({ items: [item] }));
+  await page.getByRole("button", { name: "중복 및 입력 미리보기" }).click();
+  await page.getByRole("button", { name: "초안 일괄 등록" }).click();
+  await expect(page.getByText("초안 1개를 등록했습니다.")).toBeVisible();
+  await page.getByRole("button", { name: "학습 버전" }).click();
+  await expect(
+    page.locator("summary").filter({ hasText: importTitle }),
+  ).toContainText("초안");
 });

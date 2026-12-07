@@ -24,6 +24,11 @@ public record Content(
   }
 
   public void check() {
+    if (List.of(title, summary, concept, example, caution, source, question, answer, explanation)
+            .stream()
+            .anyMatch(s -> s.indexOf(0) >= 0)
+        || options.stream().anyMatch(s -> s.indexOf(0) >= 0)
+        || reasons.stream().anyMatch(s -> s.indexOf(0) >= 0)) throw new IllegalArgumentException();
     URI link = URI.create(source);
     if (!"https".equals(link.getScheme()) || link.getHost() == null || link.getUserInfo() != null)
       throw new IllegalArgumentException();

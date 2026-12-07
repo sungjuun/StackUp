@@ -7,6 +7,23 @@ import org.springframework.mock.web.*;
 
 class TrafficTest {
   @Test
+  void acceptsOnlyOneLiteralAddressFromTheConfiguredPeer() {
+    Traffic filter = new Traffic("192.0.2.10");
+    var request = new MockHttpServletRequest();
+    request.setRemoteAddr("192.0.2.11");
+    request.addHeader("X-StackUp-Client-IP", "198.51.100.22");
+    assertEquals("192.0.2.11", filter.clientAddress(request));
+    request.setRemoteAddr("192.0.2.10");
+    assertEquals("198.51.100.22", filter.clientAddress(request));
+    request.addHeader("X-StackUp-Client-IP", "198.51.100.23");
+    assertEquals("192.0.2.10", filter.clientAddress(request));
+    var malformed = new MockHttpServletRequest();
+    malformed.setRemoteAddr("192.0.2.10");
+    malformed.addHeader("X-StackUp-Client-IP", "198.51.100.22, 198.51.100.23");
+    assertEquals("192.0.2.10", filter.clientAddress(malformed));
+  }
+
+  @Test
   void throttlesAuthenticationSeparatelyAndIgnoresSpoofedForwarding() throws Exception {
     Traffic filter = new Traffic();
     boolean blocked = false;

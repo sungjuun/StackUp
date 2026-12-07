@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { api, kinds, message } from "./api";
+import { api, kinds, message, Tag } from "./api";
 import { Failure } from "./ui";
+import {
+  AuditLog,
+  ContentImport,
+  Reports,
+  TagDictionary,
+} from "./admin-operations";
 
 type Category = { id: number; name: string; active: boolean };
 const blank = {
@@ -27,7 +33,17 @@ type Revision = {
   version: number;
   status: string;
   body: typeof blank;
+  tagIds: number[];
+  reviewerId: number | null;
+  reviewedAt: string | null;
 };
+const views = [
+  "학습 버전",
+  "태그 관리",
+  "신고 검토",
+  "감사 로그",
+  "JSON 일괄 등록",
+] as const;
 const status: Record<string, string> = {
   DRAFT: "초안",
   IN_REVIEW: "검토 중",
@@ -52,6 +68,7 @@ export default function Admin() {
     queryFn: ({ pageParam }) =>
       api<{
         categories: Category[];
+        tags: Tag[];
         revisions: Revision[];
         next: number | null;
       }>("/admin" + (pageParam ? "?before=" + pageParam : "")),
@@ -60,9 +77,11 @@ export default function Admin() {
   const [edit, set] = useState<Revision | null | undefined>(),
     [error, fail] = useState(""),
     [busy, wait] = useState(false);
+  const [view, setView] = useState<(typeof views)[number]>("학습 버전");
   if (q.error) return <Failure error={q.error} />;
   if (!q.data) return <p>관리 자료를 불러오는 중…</p>;
   const categories = q.data.pages[0].categories,
+    tags = q.data.pages[0].tags,
     revisions = q.data.pages.flatMap((p) => p.revisions);
   async function send(path: string, data: unknown, method = "POST") {
     wait(true);
@@ -86,14 +105,44 @@ export default function Admin() {
       <p className="alert" role="alert">
         {error}
       </p>
+      {edit === undefined && (
+        <div className="filters" role="group" aria-label="콘텐츠 운영">
+          {views.map((name) => (
+            <button
+              key={name}
+              aria-pressed={view === name}
+              disabled={busy}
+              onClick={() => {
+                fail("");
+                setView(name);
+              }}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
       {edit !== undefined ? (
         <Editor
           categories={categories}
+          tags={tags}
           initial={edit}
           busy={busy}
           cancel={() => set(undefined)}
           save={(data) => send("revisions", data)}
         />
+      ) : view === "태그 관리" ? (
+        <TagDictionary
+          tags={tags}
+          busy={busy}
+          save={(tag) => send("tags", tag)}
+        />
+      ) : view === "신고 검토" ? (
+        <Reports />
+      ) : view === "감사 로그" ? (
+        <AuditLog />
+      ) : view === "JSON 일괄 등록" ? (
+        <ContentImport categories={categories} refresh={() => q.refetch()} />
       ) : (
         <>
           <details className="panel">
@@ -143,6 +192,25 @@ export default function Admin() {
                 {r.body.title} · v{r.version} · {status[r.status]}
               </summary>
               <Preview b={r.body} />
+              {!!r.tagIds.length && (
+                <p>
+                  {r.tagIds
+                    .map((id) => tags.find((tag) => tag.id === id)?.name)
+                    .join(" · ")}
+                </p>
+              )}
+              {r.reviewedAt && (
+                <p>
+                  검토{" "}
+                  {r.reviewerId == null
+                    ? "계정 삭제됨"
+                    : "관리자 #" + r.reviewerId}{" "}
+                  ·{" "}
+                  <time dateTime={r.reviewedAt}>
+                    {new Date(r.reviewedAt).toLocaleString("ko-KR")}
+                  </time>
+                </p>
+              )}
               <div className="actions">
                 <button
                   onClick={() => {
@@ -168,6 +236,16 @@ export default function Admin() {
                     }
                   >
                     {r.status === "DRAFT" ? "검토 요청" : "공개하기"}
+                  </button>
+                )}
+                {r.status === "IN_REVIEW" && !r.reviewedAt && (
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      send("revisions/" + r.id + "/review", undefined)
+                    }
+                  >
+                    검토 완료 기록
                   </button>
                 )}
                 {r.status !== "ARCHIVED" && (
@@ -230,12 +308,14 @@ function Preview({ b }: { b: typeof blank }) {
 }
 function Editor({
   categories,
+  tags,
   initial,
   busy,
   cancel,
   save,
 }: {
   categories: Category[];
+  tags: Tag[];
   initial: Revision | null;
   busy: boolean;
   cancel: () => void;
@@ -243,6 +323,7 @@ function Editor({
 }) {
   const [b, set] = useState(initial?.body || blank),
     [cat, choose] = useState(initial?.categoryId || categories[0]?.id);
+  const [tagIds, setTagIds] = useState(initial?.tagIds || []);
   const limits = {
     title: 100,
     summary: 180,
@@ -276,6 +357,7 @@ function Editor({
         save({
           lessonId: initial?.lessonId,
           categoryId: cat,
+          tagIds,
           body: {
             ...b,
             answer: b.answer.trim(),
@@ -301,6 +383,28 @@ function Editor({
           ))}
         </select>
       </label>
+      {!!tags.length && (
+        <fieldset>
+          <legend>태그 (최대 5개)</legend>
+          {tags.map((tag) => (
+            <label className="option" key={tag.id}>
+              <input
+                type="checkbox"
+                checked={tagIds.includes(tag.id)}
+                disabled={tagIds.length >= 5 && !tagIds.includes(tag.id)}
+                onChange={(e) =>
+                  setTagIds(
+                    e.target.checked
+                      ? [...tagIds, tag.id]
+                      : tagIds.filter((id) => id !== tag.id),
+                  )
+                }
+              />
+              {tag.name}
+            </label>
+          ))}
+        </fieldset>
+      )}
       {field("title")}
       {field("summary")}
       <label>

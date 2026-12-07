@@ -5,7 +5,13 @@ export type User = {
   zone: string;
   role: string;
   today: string;
+  emailVerified?: boolean;
+  mailEnabled?: boolean;
+  protectionRequired?: boolean;
+  adminVerified?: boolean;
 };
+export type Tag = { id: number; name: string };
+
 export type Card = {
   lessonId: number;
   id: number;
@@ -16,6 +22,7 @@ export type Card = {
   minutes: number;
   kind: string;
   done: boolean;
+  tags: string[];
 };
 export type Result = {
   id: number;
@@ -29,9 +36,11 @@ export type Result = {
   options: string[];
   reasons: string[];
   version: number;
+  earnedXp: number;
 };
 export type Detail = {
   id: number;
+  day: string;
   title: string;
   category: string;
   concept: string;
@@ -41,6 +50,7 @@ export type Detail = {
   kind: string;
   question: string;
   options: string[];
+  tags: string[];
   result: Result | null;
 };
 export const kinds: Record<string, string> = {
@@ -49,14 +59,13 @@ export const kinds: Record<string, string> = {
   COMMAND: "명령어 입력",
   OUTPUT: "출력 예측",
 };
-export function daily<T>(cards: T[], day: string, goal: number) {
-  if (!cards.length) return [];
-  const start =
-    Math.floor(Date.parse(day + "T00:00:00Z") / 86400000) % cards.length;
-  return Array.from(
-    { length: Math.min(goal, cards.length) },
-    (_, i) => cards[(start + i) % cards.length],
-  );
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
 }
 // Keep the token associated with the document that rendered the form.
 // Fetching a fresh token on submit could silently write into another tab's new session.
@@ -87,7 +96,8 @@ export async function api<T>(
   });
   if (path === "/me" && res.ok) pageToken ??= res.headers.get("X-CSRF-TOKEN");
   if (!res.ok)
-    throw new Error(
+    throw new ApiError(
+      res.status,
       (
         {
           400: "입력 형식과 필수 항목을 확인해 주세요.",

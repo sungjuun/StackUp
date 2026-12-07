@@ -125,8 +125,14 @@ test("오늘의 추천을 끝까지 풀고 새로고침 후 완료 상태 확인
   page,
 }) => {
   await register(page);
+  const cards = page.locator("a.card");
+  await expect(cards).toHaveCount(3);
+  const urls = await cards.evaluateAll((links) =>
+    links.map((link) => link.getAttribute("href")),
+  );
   await page.getByRole("link", { name: "오늘의 학습 시작" }).click();
   for (let n = 0; n < 3; n++) {
+    expect(new URL(page.url()).pathname).toBe(urls[n]);
     await page.getByText("확인 문제 풀기").click();
     const choices = page.getByRole("radio");
     if (await choices.count()) await choices.first().check();
@@ -141,10 +147,35 @@ test("오늘의 추천을 끝까지 풀고 새로고침 후 완료 상태 확인
   }
   await expect(page.getByText("오늘의 목표를 달성했어요!")).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("progressbar")).toHaveAttribute(
-    "aria-valuenow",
-    "3",
+  await expect(
+    page.getByRole("progressbar", { name: "오늘의 학습 진행률" }),
+  ).toHaveAttribute("aria-valuenow", "3");
+  await page.getByRole("link", { name: "내 설정" }).click();
+  await page.getByLabel("하루 학습 목표").selectOption("1");
+  await page.getByRole("button", { name: "저장하고 학습하기" }).click();
+  await expect(
+    page.getByRole("progressbar", { name: "오늘의 학습 진행률" }),
+  ).toHaveAttribute("aria-valuemax", "3");
+  await expect(page.getByText(/누적 30 XP/)).toBeVisible();
+  const activity = page.getByRole("region", { name: "연속 학습과 잔디" });
+  await expect(activity.getByText(/현재 연속/)).toContainText("1일");
+  expect(
+    await activity.evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true);
+  const calendar = activity.getByRole("grid", { name: "최근 365일 학습 기록" });
+  await expect(calendar.getByRole("button")).toHaveCount(365);
+  const today = calendar.getByRole("button", { name: /학습 3개$/ });
+  await expect(today).toHaveAttribute("aria-pressed", "true");
+  await today.press("ArrowLeft");
+  await expect(calendar.locator('[aria-pressed="true"]')).toHaveAccessibleName(
+    /학습 0개$/,
   );
+  await expect(activity.getByRole("status")).toContainText("학습 0개");
+  expect(
+    await cards.evaluateAll((links) =>
+      links.map((link) => link.getAttribute("href")),
+    ),
+  ).toEqual(urls);
   await page.getByRole("link", { name: "학습 목록 보기" }).click();
   await expect(page.getByText("디스크 여유 공간 확인하기")).toBeVisible();
 });

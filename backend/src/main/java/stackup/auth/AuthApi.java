@@ -1,5 +1,6 @@
 package stackup.auth;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.security.Principal;
@@ -15,10 +16,12 @@ import org.springframework.web.bind.annotation.*;
 public class AuthApi {
   private final Accounts users;
   private final PasswordEncoder encoder;
+  private final AccountPolicy policy;
 
-  AuthApi(Accounts users, PasswordEncoder encoder) {
+  AuthApi(Accounts users, PasswordEncoder encoder, AccountPolicy policy) {
     this.users = users;
     this.encoder = encoder;
+    this.policy = policy;
   }
 
   public record Signup(
@@ -36,29 +39,41 @@ public class AuthApi {
   @PostMapping("/signup")
   @ResponseStatus(org.springframework.http.HttpStatus.CREATED)
   void signup(@Valid @RequestBody Signup s) {
-    if (s.password.indexOf(0) >= 0
-        || s.password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72)
-      throw new IllegalArgumentException();
+    checkPassword(s.password);
     if (users.register(Accounts.normalize(s.email), encoder.encode(s.password)) == 0)
       throw new org.springframework.web.server.ResponseStatusException(
           org.springframework.http.HttpStatus.CONFLICT);
   }
 
+  static void checkPassword(String password) {
+    if (password.indexOf(0) >= 0
+        || password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72)
+      throw new IllegalArgumentException();
+  }
+
   @GetMapping("/me")
-  Object me(Principal p, CsrfToken token, jakarta.servlet.http.HttpServletResponse response) {
+  Object me(
+      Principal p,
+      CsrfToken token,
+      HttpServletRequest request,
+      jakarta.servlet.http.HttpServletResponse response) {
     response.setHeader("X-CSRF-TOKEN", token.getToken());
-    return p == null ? Map.of() : users.current(p).profile();
+    return p == null
+        ? Map.of("mailEnabled", policy.mailEnabled())
+        : users
+            .current(p)
+            .profile(policy, AccountSessions.adminVerified(request.getSession(false)));
   }
 
   @PutMapping("/me")
   @Transactional
-  Account.Profile update(Principal p, @Valid @RequestBody Settings s) {
+  Account.Profile update(Principal p, @Valid @RequestBody Settings s, HttpServletRequest request) {
     if (!ZoneId.getAvailableZoneIds().contains(s.zone)) throw new IllegalArgumentException();
     Account a = users.current(p);
     a.nickname = s.nickname.strip();
     a.goal = s.goal;
     a.zone = s.zone;
     a.updated = Instant.now();
-    return a.profile();
+    return a.profile(policy, AccountSessions.adminVerified(request.getSession(false)));
   }
 }

@@ -19,6 +19,12 @@ public class Account {
   @Column(updatable = false)
   public String role = "USER";
 
+  @Column(name = "email_verified_at", updatable = false)
+  Instant emailVerifiedAt;
+
+  @Column(name = "credential_version", updatable = false)
+  long credentialVersion;
+
   public String nickname, zone = "Asia/Seoul";
   public int goal = 2;
 
@@ -34,9 +40,28 @@ public class Account {
   }
 
   public record Profile(
-      String email, String role, String nickname, int goal, String zone, LocalDate today) {}
+      String email,
+      String role,
+      String nickname,
+      int goal,
+      String zone,
+      LocalDate today,
+      boolean emailVerified,
+      boolean mailEnabled,
+      boolean protectionRequired,
+      boolean adminVerified) {}
 
-  public Profile profile() {
-    return new Profile(email, role, nickname, goal, zone, today());
+  Profile profile(AccountPolicy policy, boolean adminVerified) {
+    return new Profile(
+        email,
+        role,
+        nickname,
+        goal,
+        zone,
+        today(),
+        emailVerifiedAt != null,
+        policy.mailEnabled(),
+        policy.required(),
+        adminVerified);
   }
 }

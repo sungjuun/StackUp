@@ -1,8 +1,17 @@
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useInfiniteQuery } from "@tanstack/react-query";
 import { ArrowRight, ExternalLink, CheckCircle2 } from "lucide-react";
-import { api, pageOf, Detail, Result, User, kinds, message } from "./api";
+import {
+  api,
+  ApiError,
+  pageOf,
+  Detail,
+  Result,
+  User,
+  kinds,
+  message,
+} from "./api";
 import { useDaily } from "./daily";
 import { Failure, Feedback } from "./ui";
 
@@ -55,20 +64,53 @@ export function HistoryList({ recent = false }: { recent?: boolean }) {
 }
 export function Lesson({ id, user }: { id: number; user: User }) {
   const q = useQuery({
-    queryKey: ["lesson", id],
+    queryKey: ["lesson", user.email, id],
     queryFn: () => api<Detail>("/lessons/" + id),
   });
   const catalog = useDaily(user);
+  const day = q.data?.day;
+  const dailyDay = catalog.data?.day;
+  const refreshLesson = q.refetch;
+  useEffect(() => {
+    if (day && dailyDay && dailyDay > day) void refreshLesson();
+  }, [day, dailyDay, refreshLesson]);
+  if (q.error) return <Failure error={q.error} />;
+  if (!q.data) return <p>학습을 불러오는 중…</p>;
+  const next = catalog.error
+    ? undefined
+    : catalog.data?.items.find((c) => !c.done && c.id !== id);
+  return (
+    <LessonContent
+      key={q.data.day}
+      detail={q.data}
+      next={next?.id}
+      refreshDaily={async () => {
+        await catalog.refetch();
+      }}
+      refreshLesson={async () => {
+        await q.refetch();
+      }}
+    />
+  );
+}
+
+function LessonContent({
+  detail: d,
+  next,
+  refreshDaily,
+  refreshLesson,
+}: {
+  detail: Detail;
+  next?: number;
+  refreshDaily: () => Promise<void>;
+  refreshLesson: () => Promise<void>;
+}) {
   const [quiz, open] = useState(false),
     [answer, set] = useState(""),
     [result, save] = useState<Result | null>(null),
     [error, fail] = useState(""),
     [busy, wait] = useState(false);
-  if (q.error) return <Failure error={q.error} />;
-  const d = q.data;
-  if (!d) return <p>학습을 불러오는 중…</p>;
-  const r = result || d.result,
-    next = (catalog.data || []).find((c) => !c.done && c.id !== id);
+  const r = result || d.result;
   return (
     <article className="study">
       <Link href="/library">← 학습 목록</Link>
@@ -77,6 +119,7 @@ export function Lesson({ id, user }: { id: number; user: User }) {
         {r ? "학습 완료" : quiz ? "2 / 2 확인 문제" : "1 / 2 개념 학습"}
       </p>
       <h1>{d.title}</h1>
+      {d.tags.length > 0 && <p>{d.tags.join(" · ")}</p>}
       {!quiz && !r ? (
         <>
           <section className="panel prose">
@@ -109,13 +152,21 @@ export function Lesson({ id, user }: { id: number; user: User }) {
               wait(true);
               fail("");
               try {
-                save(
-                  await api<Result>("/lessons/" + id + "/attempts", "POST", {
+                const graded = await api<Result>(
+                  "/lessons/" + d.id + "/attempts",
+                  "POST",
+                  {
                     answer,
-                  }),
+                    day: d.day,
+                  },
                 );
+                await refreshDaily();
+                save(graded);
               } catch (e) {
                 fail(message(e));
+                if (e instanceof ApiError && e.status === 409) {
+                  await Promise.all([refreshDaily(), refreshLesson()]);
+                }
               } finally {
                 wait(false);
               }
@@ -177,10 +228,7 @@ export function Lesson({ id, user }: { id: number; user: User }) {
                 </a>
               </details>
               <div className="row">
-                <a
-                  className="primary"
-                  href={next ? "/learn/" + next.id : "/home"}
-                >
+                <a className="primary" href={next ? "/learn/" + next : "/home"}>
                   <CheckCircle2 size={19} />
                   {next ? "다음 학습" : "홈으로"}
                 </a>
@@ -190,6 +238,61 @@ export function Lesson({ id, user }: { id: number; user: User }) {
           )}
         </>
       )}
+      <ReportForm revision={d.id} />
     </article>
+  );
+}
+
+function ReportForm({ revision }: { revision: number }) {
+  const [expanded, setExpanded] = useState(false);
+  const [reason, setReason] = useState("");
+  const [notice, setNotice] = useState("");
+  const [failure, setFailure] = useState("");
+  const [busy, setBusy] = useState(false);
+  return (
+    <div>
+      <button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        콘텐츠 오류 신고
+      </button>
+      {expanded &&
+        (notice ? (
+          <p role="status">{notice}</p>
+        ) : (
+          <form
+            className="form panel section"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setBusy(true);
+              setFailure("");
+              try {
+                await api("/lessons/" + revision + "/reports", "POST", {
+                  reason: reason.trim(),
+                });
+                setNotice("신고를 접수했습니다.");
+              } catch (e) {
+                if (e instanceof ApiError && e.status === 409)
+                  setNotice("이 버전은 이미 신고했습니다.");
+                else setFailure(message(e));
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            <label>
+              오류 내용
+              <textarea
+                rows={3}
+                maxLength={500}
+                required
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </label>
+            <p>비밀번호나 개인정보를 포함하지 마세요.</p>
+            {failure && <p role="alert">{failure}</p>}
+            <button disabled={busy || !reason.trim()}>신고 보내기</button>
+          </form>
+        ))}
+    </div>
   );
 }

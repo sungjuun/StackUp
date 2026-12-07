@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -17,7 +18,15 @@ function target(query: string) {
   const id = new URLSearchParams(query).get("lesson");
   return id && /^\d+$/.test(id) ? "/learn/" + id : "/home";
 }
-export function Auth({ signup, query }: { signup: boolean; query: string }) {
+export function Auth({
+  signup,
+  query,
+  mailEnabled,
+}: {
+  signup: boolean;
+  query: string;
+  mailEnabled?: boolean;
+}) {
   const {
     register,
     handleSubmit,
@@ -72,6 +81,11 @@ export function Auth({ signup, query }: { signup: boolean; query: string }) {
       <a className="ink" href={(signup ? "/login" : "/signup") + query}>
         {signup ? "이미 계정이 있나요? 로그인" : "처음이신가요? 회원가입"}
       </a>
+      {!signup && mailEnabled && (
+        <Link className="ink" href="/reset">
+          비밀번호 재설정
+        </Link>
+      )}
     </form>
   );
 }
@@ -130,6 +144,9 @@ export function Settings({ user: u, query }: { user: User; query: string }) {
           ))}
         </select>
       </label>
+      {u.nickname && (
+        <p>진행 중인 오늘의 학습이 끝나면 새 목표와 날짜 기준이 적용됩니다.</p>
+      )}
       <p role="alert">{error}</p>
       <button className="primary" disabled={busy}>
         저장하고 학습하기
@@ -147,6 +164,9 @@ export function Settings({ user: u, query }: { user: User; query: string }) {
       >
         로그아웃
       </button>
+      <Link className="ink" href="/security">
+        계정 보안
+      </Link>
     </form>
   );
 }
