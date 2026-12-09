@@ -1,28 +1,14 @@
 name: stackup
 services:
-  db:
-    image: postgres:17.12-alpine
+  web:
+    build: .
+    image: stackup-web
     environment:
-      POSTGRES_DB: stackup
-      POSTGRES_USER: stackup
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      SITE_URL: http://localhost:3000
     ports:
-      - "127.0.0.1:${DB_PORT:-55438}:5432"
+      - "127.0.0.1:3000:3000"
     volumes:
-      - data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U stackup -d stackup"]
-      interval: 3s
-      timeout: 3s
-      retries: 20
-  mailpit:
-    image: axllent/mailpit:v1.31.3
-    profiles: ["account-mail"]
-    ports:
-      - "127.0.0.1:1025:1025"
-      - "127.0.0.1:8025:8025"
-    environment:
-      MP_MAX_MESSAGES: "100"
-      MP_MAX_AGE: "1d"
+      - feedback:/app/.data
+    restart: unless-stopped
 volumes:
-  data: {}
+  feedback: {}
