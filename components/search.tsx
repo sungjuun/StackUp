@@ -50,11 +50,14 @@ export default function Browse({
             className="shelf"
             aria-pressed={group === g.id}
             disabled={g.count === 0}
-            onClick={() => pick(group === g.id ? null : g.id)}
+            onClick={() => {
+              pick(group === g.id ? null : g.id);
+              select("전체");
+            }}
           >
             <span className="shelfHead">
               <b>{g.name}</b>
-              <span>· {g.label}</span>
+              <span className="mono">{g.label}</span>
             </span>
             <span className="shelfIntro">{g.intro}</span>
             <span className="shelfFoot mono">
@@ -75,11 +78,7 @@ export default function Browse({
           </button>
         ))}
       </div>
-      {shelf && (
-        <h2 className="shelfTitle">
-          {shelf.name} · {shelf.label}
-        </h2>
-      )}
+      {shelf && <h2 className="shelfTitle">{shelf.name}</h2>}
       <label className="search">
         <Search />
         <input
@@ -92,7 +91,14 @@ export default function Browse({
         />
       </label>
       <div className="filters">
-        {["전체", ...new Set(items.map((a) => a.category))].map((c) => (
+        {[
+          "전체",
+          ...new Set(
+            items
+              .filter((a) => !shelf || shelf.slugs.includes(a.slug))
+              .map((a) => a.category),
+          ),
+        ].map((c) => (
           <button
             key={c}
             aria-pressed={category === c}

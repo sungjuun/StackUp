@@ -78,3 +78,30 @@ test("면접 질문 박스는 답변 가이드와 꼬리질문을 본문에서 �
   assert.equal(r.followUps[0].id, anchor("POST를 재시도해도 될까?"));
   assert.ok(!withoutGuide(md[0]).includes("짧은 답변 가이드"));
 });
+
+test("아티클 분야 6개가 모든 공개 글을 한 번씩 나눠 담는다", async () => {
+  const { groups } = await import("../lib/catalog");
+  assert.deepEqual(
+    groups.map((g) => g.name),
+    ["네트워크·웹", "Spring", "데이터베이스", "Java", "CS", "설계"],
+  );
+  const all = groups.flatMap((g) => g.slugs);
+  assert.equal(new Set(all).size, all.length);
+  assert.equal(all.length, cards.length);
+  assert.ok(groups.every((g) => g.count > 0));
+});
+
+test("섹션 시각화·퀴즈·자주 발생하는 문제를 front matter에서 읽는다", async () => {
+  const { quizSchema } = await import("../lib/widgets");
+  const a = article("http-methods")!;
+  const viz = a.blocks.filter((b) => b.widget).map((b) => b.widget!.type);
+  assert.deepEqual(viz, ["choice", "choice", "sequence", "matrix"]);
+  assert.ok((a.quiz?.length ?? 0) >= 3);
+  assert.ok((a.pitfalls?.length ?? 0) >= 2);
+  for (const q of a.quiz!) assert.ok(q.answer < q.options.length);
+  assert.equal(
+    quizSchema.safeParse({ q: "x", options: ["a", "b"], answer: 2, why: "y" })
+      .success,
+    false,
+  );
+});

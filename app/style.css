@@ -1844,3 +1844,260 @@ header {
     margin-left: auto;
   }
 }
+/* ---------- article layout: one left-aligned column + sticky TOC ---------- */
+.articleLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 780px) 220px;
+  justify-content: space-between;
+  gap: 56px;
+  align-items: start;
+}
+.articleMain {
+  counter-reset: sec;
+  min-width: 0;
+}
+.articleMain .articleIntro {
+  margin-bottom: 8px;
+}
+.articleMain .mvc-summary {
+  color: var(--muted);
+  font-size: 16px;
+}
+.articleMain .mvc-jumps {
+  margin: 14px 0 28px;
+}
+.articleMain .lab,
+.articleMain .mvc-widget .lab {
+  width: 100%;
+  margin: 28px 0 36px;
+  border-radius: 12px;
+}
+.articleMain .prose {
+  font-size: 16.5px;
+  line-height: 1.85;
+}
+.articleMain .prose h2 {
+  font-size: 23px;
+  margin: 56px 0 14px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+  scroll-margin-top: 80px;
+}
+.articleMain .prose h3 {
+  font-size: 18px;
+  margin: 28px 0 8px;
+}
+.articleMain .prose ul,
+.articleMain .prose ol {
+  margin-block: 12px;
+  padding-inline-start: 22px;
+  list-style: disc;
+}
+.articleMain .prose ol {
+  list-style: decimal;
+}
+.articleMain .prose li + li {
+  margin-top: 6px;
+}
+.articleMain .prose li::marker {
+  color: var(--blue);
+}
+.articleMain h2.plain {
+  font-size: 22px;
+  margin-top: 56px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+  scroll-margin-top: 80px;
+}
+.articleMain .qbox {
+  margin: 8px 0 12px;
+}
+.toc {
+  position: sticky;
+  top: 88px;
+  padding-top: 56px;
+  font-size: 13.5px;
+}
+.tocInner {
+  border-left: 1px solid var(--line);
+  padding-left: 16px;
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+}
+.tocLabel {
+  font-size: 11px;
+  letter-spacing: 1.4px;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.toc li + li {
+  margin-top: 8px;
+}
+.toc a {
+  display: flex;
+  gap: 8px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.toc a span {
+  color: var(--blue);
+  font-size: 11.5px;
+  padding-top: 2px;
+}
+.toc a:hover {
+  color: var(--text);
+}
+@media (max-width: 1080px) {
+  .articleLayout {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 780px;
+  }
+  .toc {
+    display: none;
+  }
+}
+.toc a span {
+  flex-shrink: 0;
+  min-width: 18px;
+}
+@media (max-width: 620px) {
+  .bar {
+    height: auto;
+  }
+  .articleMain .prose h2 {
+    font-size: 20px;
+    margin-top: 44px;
+  }
+}
+.shelves {
+  grid-template-columns: repeat(3, 1fr);
+}
+.shelfHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.shelfHead .mono {
+  font-size: 10.5px;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+@media (max-width: 960px) {
+  .shelves {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .shelves {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---- section visualizations, pitfalls, quiz ---- */
+.viz { margin: 22px 0 30px; }
+.vizBody { padding: 18px 21px 20px; display: grid; gap: 14px; }
+.vizPrompt { margin: 0; color: var(--muted); font-size: 14px; }
+.vizTabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.vizTabs button {
+  border: 1px solid var(--line); background: var(--surface); color: var(--text);
+  padding: 6px 12px; font-size: 13px; font-weight: 600; font-family: var(--mono);
+  cursor: pointer; border-radius: 0;
+}
+.vizTabs button:hover { border-color: var(--text); }
+.vizTabs button[aria-selected="true"], .vizTabs button[aria-pressed="true"] {
+  background: var(--text); color: var(--bg); border-color: var(--text);
+}
+.vizTabs.small button { padding: 4px 9px; font-size: 12px; }
+.vizPanel {
+  border: 1px solid var(--line); border-left: 3px solid var(--blue);
+  padding: 14px 16px; display: grid; gap: 10px; background: var(--hero);
+}
+[data-tone="ok"] { --tone: #16a34a; }
+[data-tone="warn"] { --tone: #d97706; }
+[data-tone="bad"] { --tone: #dc2626; }
+[data-tone="info"] { --tone: #2563eb; }
+.vizPanel[data-tone] { border-left-color: var(--tone); }
+.vizBadge {
+  justify-self: start; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+  padding: 2px 8px; border: 1px solid currentColor; color: var(--tone, var(--blue));
+}
+.vizFacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 0; }
+.vizFacts div { border: 1px solid var(--line); background: var(--surface); padding: 8px 10px; }
+.vizFacts dt { font-family: var(--mono); font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.vizFacts dd { margin: 2px 0 0; font-weight: 650; font-size: 14px; }
+.vizCode {
+  margin: 0; background: var(--code-bg); color: #e4e4e7; padding: 12px 14px;
+  font-family: var(--mono); font-size: 12.5px; line-height: 1.6; overflow-x: auto; white-space: pre;
+}
+.vizNote { margin: 0; font-size: 14px; line-height: 1.7; }
+.vizMatrix { display: grid; gap: 6px; align-items: stretch; }
+.vizMatrix > b { font-size: 12px; color: var(--muted); align-self: center; padding: 0 6px; }
+.vizMatrix button {
+  border: 1px solid var(--line); background: var(--surface); color: var(--text);
+  padding: 12px 8px; font-family: var(--mono); font-size: 13px; font-weight: 650; cursor: pointer;
+  border-top: 3px solid var(--tone, var(--line)); min-height: 52px;
+}
+.vizMatrix button[aria-pressed="true"] { outline: 2px solid var(--text); outline-offset: -2px; background: var(--hero); }
+.vizEmpty { display: grid; place-items: center; color: var(--muted); border: 1px dashed var(--line); }
+.vizSeq { display: grid; gap: 6px; text-align: center; }
+.vizSeq b { font-size: 12px; padding: 7px 4px; border: 1px solid var(--line); background: var(--hero); }
+.vizSeq b.on { border-color: var(--blue); color: var(--blue); }
+.vizMsgs { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.vizMsgs button { width: 100%; background: none; border: 0; padding: 3px 0; cursor: pointer; display: block; text-align: left; }
+.vizArrow {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 64px;
+  border-bottom: 2px solid var(--line); padding: 2px 4px; color: var(--muted); font-size: 12px; box-sizing: border-box;
+}
+.vizArrow em { font-style: normal; font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vizMsgs li[data-state="done"] .vizArrow { color: var(--text); border-color: var(--text); }
+.vizMsgs li[data-state="now"] .vizArrow { color: var(--tone, var(--blue)); border-color: var(--tone, var(--blue)); font-weight: 700; }
+.vizMsgs li[data-state="next"] .vizArrow { opacity: .45; border-bottom-style: dashed; }
+.vizStep { font-size: 11px; color: var(--blue); letter-spacing: .06em; }
+.vizControls { display: flex; align-items: center; gap: 8px; }
+.vizControls button {
+  border: 1px solid var(--line); background: var(--surface); color: var(--text);
+  width: 32px; height: 32px; display: grid; place-items: center; cursor: pointer;
+}
+.vizControls button:disabled { opacity: .35; cursor: default; }
+.vizControls span { font-size: 12px; color: var(--muted); }
+.pitfalls { display: grid; gap: 8px; margin: 14px 0 26px; }
+.pitfalls details { border: 1px solid var(--line); background: var(--surface); }
+.pitfalls summary { cursor: pointer; padding: 13px 16px; font-weight: 650; display: flex; gap: 10px; align-items: center; }
+.pitfalls summary span { color: var(--blue); font-size: 12px; }
+.pitfalls dl { margin: 0; padding: 0 16px 14px 42px; display: grid; grid-template-columns: 44px 1fr; gap: 6px 10px; font-size: 14px; line-height: 1.65; }
+.pitfalls dt { font-family: var(--mono); font-size: 12px; color: var(--muted); padding-top: 2px; }
+.pitfalls dd { margin: 0; }
+.quiz { display: grid; gap: 14px; margin: 14px 0 26px; }
+.quizItem { border: 1px solid var(--line); margin: 0; padding: 14px 16px 16px; background: var(--surface); min-width: 0; }
+.quizItem legend { font-weight: 650; padding: 0 6px; margin-left: -6px; line-height: 1.5; }
+.quizItem legend span { color: var(--blue); }
+.quizOptions { display: grid; gap: 6px; margin-top: 8px; }
+.quizOptions button {
+  display: flex; gap: 10px; align-items: center; text-align: left; padding: 9px 12px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 14px; cursor: pointer;
+}
+.quizOptions button:not(:disabled):hover { border-color: var(--text); }
+.quizOptions button:disabled { cursor: default; }
+.quizOptions button span { color: var(--muted); font-size: 12px; width: 14px; }
+.quizOptions button[data-state="right"] { border-color: #16a34a; background: color-mix(in srgb, #16a34a 9%, var(--surface)); }
+.quizOptions button[data-state="wrong"] { border-color: #dc2626; background: color-mix(in srgb, #dc2626 9%, var(--surface)); }
+.quizWhy { margin: 10px 0 0; font-size: 14px; line-height: 1.65; color: var(--muted); }
+.quizWhy b { color: var(--text); margin-right: 4px; }
+.quizFoot { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+.quizFoot button { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--line); background: var(--surface); color: var(--text); padding: 6px 10px; cursor: pointer; }
+@media (max-width: 620px) {
+  .vizBody { padding: 14px; }
+  .vizMatrix button { font-size: 11.5px; padding: 10px 4px; }
+}
+.quizOptions button:disabled { opacity: 1; color: var(--text); }
+.quizOptions button:disabled:not([data-state]) { color: var(--muted); }
+@media (max-width: 620px) {
+  .vizArrow em { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
+}
+.checkLead { margin: 4px 0 12px; color: var(--muted); font-size: 14px; }
+.checklist { list-style: none; margin: 0 0 30px; padding: 0; display: grid; gap: 9px; }
+.checklist li { position: relative; padding-left: 16px; line-height: 1.7; font-size: 15.5px; }
+.checklist li::before { content: "-"; position: absolute; left: 0; color: var(--muted); }
+.checklist b { font-weight: 700; }
+.checklist code { font-family: var(--mono); font-size: .9em; background: var(--hero); border: 1px solid var(--line); padding: 0 4px; }

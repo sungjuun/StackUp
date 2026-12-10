@@ -9,10 +9,11 @@ published: true
 tags: [Spring, Spring MVC, "@Controller", "@RestController", "@ResponseBody", ViewResolver, HttpMessageConverter, Jackson]
 cover: topic
 checks:
-  - 같은 문자열이 뷰 이름과 평문 본문으로 쓰이는 조건을 구분할 수 있다.
-  - DispatcherServlet 이후 ViewResolver와 메시지 변환기로 갈리는 지점을 짚을 수 있다.
-  - Accept와 Content-Type의 역할을 설명하고 406이 발생하는 조건을 말할 수 있다.
-  - HTML과 JSON 엔드포인트의 응답 계약을 각각 테스트할 수 있다.
+- '핵심 차이: @Controller는 뷰(HTML) 반환, @RestController는 데이터(JSON) 반환'
+- '합성 관계: @RestController = @Controller + @ResponseBody, 모든 메서드에 적용'
+- '처리 흐름: @Controller → ViewResolver → HTML, @RestController → HttpMessageConverter → JSON'
+- '직렬화: Jackson이 Java 객체를 JSON으로 변환'
+- '콘텐츠 협상: Accept에 맞는 변환기가 없으면 406'
 sources:
   - [Spring MVC 컨트롤러 반환 타입, "https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller/ann-methods/return-types.html"]
   - [Spring MVC @ResponseBody, "https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller/ann-methods/responsebody.html"]

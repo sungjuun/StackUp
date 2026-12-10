@@ -5,6 +5,7 @@ import { z } from "zod";
 import { caseStudySchema } from "./case-study";
 import { reviewSchema } from "./article-review";
 import { mvcWidgets, type MvcWidget } from "./mvc-lesson";
+import { widgetSchema, pitfallSchema, quizSchema } from "./widgets";
 const field = z.string().trim().min(1);
 const covers = ["nginx", "dns", "index", "topic"] as const;
 const labs = [
@@ -59,6 +60,9 @@ const meta = z.object({
   sources: z.array(z.tuple([field, z.url()])).min(1),
   exercise: caseStudySchema.optional(),
   review: reviewSchema.optional(),
+  widgets: z.record(z.string(), widgetSchema).optional(),
+  pitfalls: z.array(pitfallSchema).optional(),
+  quiz: z.array(quizSchema).optional(),
   section: z
     .tuple([z.enum(guideSlugs), field, z.number().int().positive()])
     .optional(),
@@ -77,6 +81,11 @@ const articles = fs
     const blocks = content.split(/^::lab\(([^)]+)\)\s*$/gm).map((value, i) => {
       if (i % 2 === 0) return { markdown: value };
       if (Object.hasOwn(mvcWidgets, value)) return { mvc: value as MvcWidget };
+      if (value.startsWith("w:")) {
+        const widget = item.widgets?.[value.slice(2)];
+        if (!widget) throw Error("시각화 설정 누락 " + value + " " + file);
+        return { widget };
+      }
       if (value === "review") {
         if (!item.review) throw Error("비교 실습 설정 누락 " + file);
         return { review: item.review };
@@ -256,51 +265,69 @@ export const releases = [
   },
 ];
 export const base = new URL(process.env.SITE_URL || "http://localhost:3000");
-// Top-level shelves for the article index. Categories not listed under a
-// shelf fall into the first one.
+// Top-level shelves for the article index, aligned with the Books guides.
+// Each article lands in the shelf that lists its category; unknown
+// categories fall into "CS".
 export const groups = [
   {
-    id: "foundations",
-    name: "Foundations",
-    label: "원리",
+    id: "network-web",
+    name: "네트워크·웹",
+    label: "Network & Web",
     intro:
-      "Spring, 네트워크, 데이터베이스, Java, 운영체제까지 매일 쓰는 도구가 안에서 어떻게 움직이는지 시뮬레이션으로 봅니다.",
-    categories: [] as string[],
+      "DNS, TCP, TLS, HTTP부터 Nginx와 배포까지, 요청이 서버에 닿는 길을 따라갑니다.",
+    categories: ["네트워크", "서버"],
   },
   {
-    id: "code-craft",
-    name: "Code Craft",
-    label: "코드 다듬기",
+    id: "spring",
+    name: "Spring",
+    label: "Framework",
     intro:
-      "같은 기능을 더 읽기 좋게 만드는 실전 패턴을 Before/After 코드로 비교합니다.",
-    categories: [] as string[],
+      "빈과 컨테이너, AOP, MVC 요청 처리, 트랜잭션과 보안의 실행 경계를 봅니다.",
+    categories: ["Spring"],
   },
   {
-    id: "system-design",
-    name: "System Design",
-    label: "시스템 설계",
+    id: "database",
+    name: "데이터베이스",
+    label: "Database",
     intro:
-      "비슷한 요구사항을 설계할 때 근거가 되는 아키텍처 패턴과 트레이드오프를 다룹니다.",
+      "인덱스, 트랜잭션 격리와 락, 정규화를 데이터 상태 변화로 확인합니다.",
+    categories: ["데이터베이스"],
+  },
+  {
+    id: "java",
+    name: "Java",
+    label: "Language & JVM",
+    intro: "객체 비교, 예외 계약, GC와 JVM, 동시성 컬렉션을 다룹니다.",
+    categories: ["Java"],
+  },
+  {
+    id: "cs",
+    name: "CS",
+    label: "Computer Science",
+    intro:
+      "프로세스와 스레드, 데드락, 동기와 비동기, 자료구조의 동작을 비교합니다.",
+    categories: ["운영체제", "자료구조", "CS"],
+  },
+  {
+    id: "design",
+    name: "설계",
+    label: "Design",
+    intro: "객체 설계 패턴과 분산 시스템의 트레이드오프를 다룹니다.",
     categories: ["설계", "시스템 설계"],
   },
-  {
-    id: "ai-workflow",
-    name: "AI Workflow",
-    label: "AI 협업",
-    intro: "LLM과 함께 일하는 방법과 운영 경험을 기록합니다.",
-    categories: [] as string[],
-  },
-].map((g, i, all) => {
+].map((g, _, all) => {
   const items = cards.filter((c) =>
-    i === 0
-      ? !all.some((o) => o.categories.includes(c.category))
+    g.id === "cs"
+      ? g.categories.includes(c.category) ||
+        !all.some((o) => o.categories.includes(c.category))
       : g.categories.includes(c.category),
   );
   return { ...g, count: items.length, slugs: items.map((c) => c.slug) };
 });
 export const labCount = articles.reduce(
   (n, a) =>
-    n + a.blocks.filter((b) => b.lab || b.exercise || b.mvc || b.review).length,
+    n + a.blocks.filter((b) => b.lab || b.exercise || b.mvc || b.review || b.widget)
+      .length,
   0,
 );
-export const categoryCount = new Set(cards.map((c) => c.category)).size;
+export const categoryCount = groups.length;

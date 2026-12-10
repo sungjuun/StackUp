@@ -9,9 +9,10 @@ published: true
 tags: [TLS, HTTPS, 인증서, SNI, 핸드셰이크, 서버 이름]
 cover: dns
 checks:
-  - TLS 서버 인증과 암호화 키 합의를 서로 구분할 수 있다.
-  - 요청한 호스트 이름을 인증서의 이름과 대조할 수 있다.
-  - 이름 불일치와 HTTP 상태 코드 오류가 다른 시점에 발생함을 설명할 수 있다.
+- '목적: 서버 인증(인증서), 키 합의(ECDHE), 이후 대칭키 암호화'
+- 'TLS 1.3 흐름: ClientHello → ServerHello + 인증서 + Finished, 1 RTT'
+- '인증서 검증: 신뢰 루트까지 체인 서명, 유효 기간, 요청한 호스트 이름 일치'
+- '실패 시점: 이름 불일치는 HTTP 요청 전 TLS 단계 오류, 상태 코드와는 별개'
 sources:
   - [RFC 8446 · TLS 1.3 핸드셰이크 개요, "https://www.rfc-editor.org/rfc/rfc8446.html#section-2"]
   - [RFC 8446 · 인증 메시지, "https://www.rfc-editor.org/rfc/rfc8446.html#section-4.4"]

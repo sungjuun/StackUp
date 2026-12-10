@@ -9,9 +9,11 @@ published: true
 tags: [Nginx, "502", 리버스 프록시, upstream, 배포]
 cover: nginx
 checks:
-  - 브라우저에 502가 보여도 앱 로그에 요청이 없을 수 있는 이유를 설명할 수 있다.
-  - 오류 로그의 목적지와 앱이 연결을 받는 주소를 대조할 수 있다.
-  - 설정 검사와 실제 요청 검증이 각각 무엇을 확인하는지 안다.
+- '502 의미: 프록시가 upstream에서 유효한 응답을 받지 못함'
+- '발신자 확인: Nginx, LB, CDN 중 누가 502를 만들었는지 먼저 찾음'
+- '오류 로그: `connect() failed (111: Connection refused)` 같은 upstream 주소와 원인 확인'
+- '주소 대조: `proxy_pass` 대상과 앱이 실제로 듣는 주소·포트를 비교'
+- '설정 검사 vs 요청 검증: `nginx -t`는 문법만, 실제 요청으로 경로를 확인'
 sources:
   - [Nginx 공식 문서 · proxy_pass, "https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_pass"]
   - [Nginx 공식 문서 · 설정 검사와 재적용, "https://nginx.org/en/docs/switches.html"]

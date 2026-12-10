@@ -1,12 +1,35 @@
 name: stackup
 services:
+  # Default: development mode. Files saved in this folder show up on
+  # http://localhost:3000 automatically, no rebuild needed.
   web:
-    build: .
-    image: stackup-web
+    build:
+      context: .
+      target: dev
+    image: stackup-dev
     environment:
       SITE_URL: http://localhost:3000
+      WATCHPACK_POLLING: "true"
     ports:
       - "127.0.0.1:3000:3000"
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/.next
+      - feedback:/app/.data
+    restart: unless-stopped
+  # Production build, for checking the real build:
+  #   docker compose --profile prod up --build -d prod
+  prod:
+    profiles: ["prod"]
+    build:
+      context: .
+      target: run
+    image: stackup-web
+    environment:
+      SITE_URL: http://localhost:3001
+    ports:
+      - "127.0.0.1:3001:3000"
     volumes:
       - feedback:/app/.data
     restart: unless-stopped

@@ -9,9 +9,10 @@ published: true
 tags: [DNS, TTL, 캐시, 리졸버, 네트워크]
 cover: dns
 checks:
-  - 기기와 재귀 리졸버 중 어느 쪽에서 적중했는지 구분할 수 있다.
-  - 루트, 최상위 도메인, 권한 서버가 각각 돌려주는 정보를 설명할 수 있다.
-  - TTL이 남은 동안 이전 주소가 보일 수 있는 이유를 안다.
+- '캐시 계층: 브라우저 → OS → 재귀 리졸버 순으로 확인'
+- '적중 위치: 기기 캐시면 왕복 없음, 리졸버 캐시면 외부 질의만 생략'
+- '서버 역할: 루트는 TLD 위임, TLD는 권한 서버 위임, 권한 서버가 최종 답'
+- 'TTL: 남은 시간 동안 옛 주소가 보일 수 있고 부정 응답도 캐시됨'
 sources:
   - [RFC 1034 · 리졸버의 조회 알고리즘, "https://www.rfc-editor.org/rfc/rfc1034.html#section-5.3.3"]
   - [RFC 1035 · 레코드 형식과 TTL, "https://www.rfc-editor.org/rfc/rfc1035.html#section-3.2.1"]

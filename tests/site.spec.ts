@@ -364,10 +364,13 @@ test("각 아티클의 재생 중 조건 변경과 방문 복원", async ({ page
     { slug: "dns-cache", label: "캐시 상태", steps: 6 },
     { slug: "composite-index", label: "인덱스 순서", steps: 3 },
   ];
-  const firstLab = p.locator(".lab").first();
-  const play = button(firstLab, "자동 재생");
-  const counter = firstLab.locator(".counter");
   for (const { slug, label, steps } of labs) {
+    const firstLab = p
+      .locator(".lab:not(.viz)")
+      .filter({ has: p.getByLabel(label) })
+      .first();
+    const play = button(firstLab, "자동 재생");
+    const counter = firstLab.locator(".counter");
     const path = "/articles/" + slug;
     await p.goto(path);
     await play.click();
@@ -405,6 +408,12 @@ test("각 아티클의 재생 중 조건 변경과 방문 복원", async ({ page
     await expect(counter).toHaveText("1 / " + steps);
   }
 
+  const lastLab = p
+    .locator(".lab:not(.viz)")
+    .filter({ has: p.getByLabel("인덱스 순서") })
+    .first();
+  const play = button(lastLab, "자동 재생");
+  const counter = lastLab.locator(".counter");
   // Browser automation can disable the back-forward cache. Exercise its
   // restoration event with the document and React state still in place.
   await p.getByLabel("WHERE 조건").selectOption("2");
