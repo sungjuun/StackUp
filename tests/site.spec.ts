@@ -78,8 +78,8 @@ test("Books 목차, 미발행 건너뛰기, DNS 미스와 적중", async ({ page
   await p.goto("/books");
   await p.getByText("웹 요청과 서버 운영").click();
   await p.waitForURL("**/books/web");
-  await expect(p.getByRole("progressbar")).toHaveAttribute("value", "22");
-  await expect(p.getByRole("progressbar")).toHaveAttribute("max", "23");
+  await expect(p.getByRole("progressbar")).toHaveAttribute("value", "24");
+  await expect(p.getByRole("progressbar")).toHaveAttribute("max", "25");
   await expect(p.getByText("준비 중")).toHaveCount(1);
   await p.getByRole("link", { name: /DNS 캐시/ }).click();
   await p.waitForURL("**/articles/dns-cache");
@@ -181,8 +181,8 @@ test("DB 가이드에서 두 설정을 각각 바꾸면 후보와 결과가 달�
   page: p,
 }) => {
   await p.goto("/books/database");
-  await expect(p.getByRole("progressbar")).toHaveAttribute("value", "5");
-  await expect(p.getByRole("progressbar")).toHaveAttribute("max", "7");
+  await expect(p.getByRole("progressbar")).toHaveAttribute("value", "8");
+  await expect(p.getByRole("progressbar")).toHaveAttribute("max", "10");
   await expect(p.getByText("준비 중")).toHaveCount(2);
   await p.getByRole("link", { name: /복합 인덱스/ }).click();
   const index = p.getByRole("region", {

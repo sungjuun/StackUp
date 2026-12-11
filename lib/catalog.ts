@@ -34,7 +34,62 @@ const guideChapters = {
     "트랜잭션 경계",
     "인증과 인가",
   ],
-  java: ["객체와 값", "JVM과 메모리", "컬렉션과 동시성"],
+  java: [
+    "자바 기초 문법",
+    "객체 지향 기본",
+    "객체와 값",
+    "JVM과 메모리",
+    "컬렉션과 동시성",
+  ],
+  "java-start": [
+    "Hello World",
+    "변수",
+    "연산자",
+    "조건문",
+    "반복문",
+    "스코프와 형변환",
+    "훈련",
+    "배열",
+    "메서드",
+  ],
+  "java-basic": [
+    "클래스와 데이터",
+    "기본형과 참조형",
+    "객체 지향 프로그래밍",
+    "생성자",
+    "패키지",
+    "접근 제어자",
+    "자바 메모리 구조와 static",
+    "final",
+    "상속",
+    "다형성 1",
+    "다형성 2",
+    "다형성과 설계",
+  ],
+  "java-mid1": [
+    "Object 클래스",
+    "불변 객체",
+    "String 클래스",
+    "래퍼, Class 클래스",
+    "열거형 - ENUM",
+    "날짜와 시간",
+    "중첩 클래스, 내부 클래스1",
+    "중첩 클래스, 내부 클래스2",
+    "예외 처리1 - 이론",
+    "예외 처리2 - 실습",
+  ],
+  "java-mid2": [
+    "제네릭 - Generic1",
+    "제네릭 - Generic2",
+    "컬렉션 프레임워크 - ArrayList",
+    "컬렉션 프레임워크 - LinkedList",
+    "컬렉션 프레임워크 - List",
+    "컬렉션 프레임워크 - 해시(Hash)",
+    "컬렉션 프레임워크 - HashSet",
+    "컬렉션 프레임워크 - Set",
+    "컬렉션 프레임워크 - Map, Stack, Queue",
+    "컬렉션 프레임워크 - 순회, 정렬, 전체 정리",
+  ],
   systems: ["실행과 대기", "자료구조"],
   design: ["애플리케이션 설계", "분산 서비스"],
 };
@@ -43,6 +98,10 @@ const guideSlugs = [
   "database",
   "spring",
   "java",
+  "java-start",
+  "java-basic",
+  "java-mid1",
+  "java-mid2",
   "systems",
   "design",
 ] as const;
@@ -183,6 +242,295 @@ const guides: {
     title: "Java와 런타임",
     intro: "객체 비교, 메모리, 실행 흐름과 Java 컬렉션을 확인합니다.",
     chapters: [],
+  },
+  {
+    slug: "java-start",
+    title: "김영한의 자바 입문",
+    intro:
+      "인프런 김영한 님의 '자바 입문' 강의 순서(Hello World부터 메서드까지)를 따라 각 섹션을 새로 풀어 쓰고, 값과 실행 흐름을 단계별 시각화로 확인합니다.",
+    chapters: [
+      {
+        title: "Hello World",
+        sections: [
+          ["java-compile-run", "자바 코드의 컴파일과 실행"],
+        ],
+      },
+      {
+        title: "변수",
+        sections: [
+          ["java-variable-type", "변수와 타입"],
+        ],
+      },
+      {
+        title: "연산자",
+        sections: [
+          ["java-operators", "연산자"],
+        ],
+      },
+      {
+        title: "조건문",
+        sections: [
+          ["java-conditionals", "조건문"],
+        ],
+      },
+      {
+        title: "반복문",
+        sections: [
+          ["java-loops", "반복문"],
+        ],
+      },
+      {
+        title: "스코프와 형변환",
+        sections: [
+          ["java-scope", "지역 변수와 스코프"],
+          ["java-casting-overflow", "형변환과 오버플로"],
+        ],
+      },
+      {
+        title: "훈련",
+        sections: [
+          ["java-scanner", "Scanner 입력"],
+        ],
+      },
+      {
+        title: "배열",
+        sections: [
+          ["java-array", "배열"],
+        ],
+      },
+      {
+        title: "메서드",
+        sections: [
+          ["java-method", "메서드 정의와 반환"],
+          ["java-pass-by-value", "메서드 값 전달과 오버로딩"],
+        ],
+      },
+    ],
+  },
+  {
+    slug: "java-basic",
+    title: "김영한의 실전 자바 기본",
+    intro:
+      "인프런 김영한 님의 '실전 자바 - 기본편' 강의 순서(클래스와 데이터부터 다형성과 설계까지)를 따라 각 섹션을 새로 풀어 쓰고, 객체와 참조가 메모리에서 움직이는 과정을 단계별 시각화로 확인합니다.",
+    chapters: [
+      {
+        title: "클래스와 데이터",
+        sections: [
+          ["java-class-object", "클래스와 객체"],
+        ],
+      },
+      {
+        title: "기본형과 참조형",
+        sections: [
+          ["java-primitive-reference", "기본형과 참조형, null"],
+          ["java-pass-by-value", "참조형과 메서드 호출"],
+        ],
+      },
+      {
+        title: "객체 지향 프로그래밍",
+        sections: [
+          ["java-oop-procedural", "절차 지향에서 객체 지향으로"],
+        ],
+      },
+      {
+        title: "생성자",
+        sections: [
+          ["java-constructor-this", "생성자와 this"],
+        ],
+      },
+      {
+        title: "패키지",
+        sections: [
+          ["java-package", "패키지와 import"],
+        ],
+      },
+      {
+        title: "접근 제어자",
+        sections: [
+          ["java-access-modifier", "접근 제어자와 캡슐화"],
+        ],
+      },
+      {
+        title: "자바 메모리 구조와 static",
+        sections: [
+          ["java-static-memory", "메모리 구조와 static"],
+        ],
+      },
+      {
+        title: "final",
+        sections: [
+          ["java-final", "final"],
+        ],
+      },
+      {
+        title: "상속",
+        sections: [
+          ["java-inheritance-override", "상속과 오버라이딩"],
+        ],
+      },
+      {
+        title: "다형성 1",
+        sections: [
+          ["java-polymorphism-casting", "다형적 참조와 캐스팅"],
+        ],
+      },
+      {
+        title: "다형성 2",
+        sections: [
+          ["java-abstract-interface", "추상 클래스와 인터페이스"],
+        ],
+      },
+      {
+        title: "다형성과 설계",
+        sections: [
+          ["java-ocp-role", "역할과 구현, OCP"],
+        ],
+      },
+    ],
+  },
+  {
+    slug: "java-mid1",
+    title: "김영한의 실전 자바 중급 1",
+    intro:
+      "인프런 김영한 님의 '실전 자바 - 중급 1편' 강의 순서(Object 클래스부터 예외 처리까지)를 따라 각 섹션을 새로 풀어 쓰고, 객체 공유와 불변, 문자열·래퍼 캐시, 중첩 클래스의 참조, 예외 전파를 단계별 시각화로 확인합니다.",
+    chapters: [
+      {
+        title: "Object 클래스",
+        sections: [
+          ["java-object-class", "Object 클래스"],
+          ["java-equality", "equals와 동일성·동등성"],
+        ],
+      },
+      {
+        title: "불변 객체",
+        sections: [
+          ["java-immutable-object", "불변 객체와 사이드 이펙트"],
+          ["java-final", "final과 변경 범위"],
+        ],
+      },
+      {
+        title: "String 클래스",
+        sections: [
+          ["java-string", "String과 StringBuilder"],
+        ],
+      },
+      {
+        title: "래퍼, Class 클래스",
+        sections: [
+          ["java-wrapper-class", "래퍼 클래스와 Class"],
+        ],
+      },
+      {
+        title: "열거형 - ENUM",
+        sections: [
+          ["java-enum", "열거형 ENUM"],
+        ],
+      },
+      {
+        title: "날짜와 시간",
+        sections: [
+          ["java-date-time", "날짜와 시간 API"],
+        ],
+      },
+      {
+        title: "중첩 클래스, 내부 클래스1",
+        sections: [
+          ["java-nested-class", "정적 중첩 클래스와 내부 클래스"],
+        ],
+      },
+      {
+        title: "중첩 클래스, 내부 클래스2",
+        sections: [
+          ["java-local-anonymous-class", "지역·익명 클래스와 람다"],
+        ],
+      },
+      {
+        title: "예외 처리1 - 이론",
+        sections: [
+          ["java-exception-flow", "예외 전파와 기본 규칙"],
+          ["java-exception-contract", "체크 예외와 언체크 예외"],
+        ],
+      },
+      {
+        title: "예외 처리2 - 실습",
+        sections: [
+          ["java-exception-practice", "finally, try-with-resources와 실무 예외 처리"],
+        ],
+      },
+    ],
+  },
+  {
+    slug: "java-mid2",
+    title: "김영한의 실전 자바 중급 2",
+    intro:
+      "인프런 김영한 님의 '실전 자바 - 중급 2편' 강의 순서(제네릭부터 컬렉션 프레임워크 전체 정리까지)를 따라 각 섹션을 새로 풀어 쓰고, 리스트·해시·트리의 내부 동작과 순회·정렬을 단계별 시각화로 확인합니다.",
+    chapters: [
+      {
+        title: "제네릭 - Generic1",
+        sections: [
+          ["java-generic-basics", "제네릭이 필요한 이유와 기본 문법"],
+        ],
+      },
+      {
+        title: "제네릭 - Generic2",
+        sections: [
+          ["java-generic-bounds-wildcard", "타입 제한, 제네릭 메서드, 와일드카드"],
+        ],
+      },
+      {
+        title: "컬렉션 프레임워크 - ArrayList",
+        sections: [
+          ["java-arraylist", "배열 리스트 직접 만들기"],
+        ],
+      },
+      {
+        title: "컬렉션 프레임워크 - LinkedList",
+        sections: [
+          ["java-linkedlist", "연결 리스트 직접 만들기"],
+        ],
+      },
+      {
+        title: "컬렉션 프레임워크 - List",
+        sections: [
+          ["java-list-interface", "List 추상화와 성능 비교"],
+        ],
+      },
+      {
+        title: "컬렉션 프레임워크 - 해시(Hash)",
+        sections: [
+          ["java-hash-index", "해시 알고리즘"],
+          ["hash-table-collision", "해시 충돌 처리와 적재율"],
+        ],
+      },
+      {
+        title: "컬렉션 프레임워크 - HashSet",
+        sections: [
+          ["java-hashset-impl", "hashCode와 equals로 만드는 해시 집합"],
+          ["java-equality", "equals와 동일성·동등성"],
+        ],
+      },
+      {
+        title: "컬렉션 프레임워크 - Set",
+        sections: [
+          ["java-set-impl", "HashSet, LinkedHashSet, TreeSet"],
+        ],
+      },
+      {
+        title: "컬렉션 프레임워크 - Map, Stack, Queue",
+        sections: [
+          ["java-map", "Map과 Deque로 쓰는 스택·큐"],
+          ["stack-queue-deque", "스택·큐·덱 비교"],
+          ["java-concurrent-maps", "동시에 맵을 갱신할 때"],
+        ],
+      },
+      {
+        title: "컬렉션 프레임워크 - 순회, 정렬, 전체 정리",
+        sections: [
+          ["java-iterator-sort", "순회, 정렬, 컬렉션 유틸"],
+          ["collection-invariants", "일급 컬렉션과 불변성"],
+        ],
+      },
+    ],
   },
   {
     slug: "systems",
